@@ -17,6 +17,18 @@ Open `docs/index.html` in a browser. The page is generated from `src/shell.html`
 
 To check other browser engines, install them with `npx playwright install firefox webkit`. Then run `BROWSER=firefox npm test` and `BROWSER=webkit npm test` on a POSIX shell. For changes to the editor, check English and Chinese, keyboard navigation and a 320px-wide viewport.
 
+## Check every width independently
+
+The optional [layout suite](test/layouts.mjs) uses fifteen [synthetic fixtures](test/fixtures/layouts.mjs). It renders each original snippet and its exported HTML in separate, offline, top-level pages. It then resizes both pages through all 321 integer widths from 320px through 640px and compares measurements directly. This check takes longer than `npm test`.
+
+```sh
+node --test test/layouts.mjs
+BROWSER=firefox node --test test/layouts.mjs
+BROWSER=webkit node --test test/layouts.mjs
+```
+
+Each engine compares its own input with its own output. Fonts and line breaks may differ across environments. The wrapping cases use a single text node with a fixed line height. The overlap case checks the width and height of the intersection. A match validates the selected symptom only.
+
 ## What to test
 
 - Add a regression test that verifies a measurement through the public browser API, the editor or the CLI.

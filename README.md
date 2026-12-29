@@ -46,6 +46,8 @@ With **Check every px**, the browser measures every integer width between the tw
 
 The evidence table probes up to 60 remaining stylesheet declarations per attempt, one at a time, within the same budget. Each row shows a change at a sampled width. This table considers the endpoints and any extra samples used during reduction. Removing a height can make a box disappear. Always inspect the result before treating a change as a fix.
 
+To check exported cases independently, [run the optional layout suite](CONTRIBUTING.md#check-every-width-independently). It opens the original and the export in separate browser pages and compares them at every width from 320px to 640px. [Fixtures](test/fixtures/layouts.mjs) include Flexbox, Grid, container queries, Chinese text wrapping and a one-pixel media query.
+
 ### Limitations and privacy
 
 - Use trusted **static** snippets. The preview drops scripts, linked resources, SVG, custom elements and unsupported attributes or CSS rules. Paste styles directly. Check the preview before reducing.
