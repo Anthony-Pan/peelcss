@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{digest}}'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Shrink HTML and CSS to a small reproducible example of overflow, overlap or wrapping. Check two viewport widths, inspect individual declarations, and export offline.">
+  <meta name="theme-color" content="#f7f7fb">
+  <meta property="og:title" content="PeelCSS — CSS layout bug reducer">
+  <meta property="og:description" content="Paste a broken layout. Remove the code you don't need. Verify the same symptom at two screen widths.">
+  <meta property="og:image" content="https://anthony-pan.github.io/peelcss/preview.png">
+  <meta property="og:url" content="https://anthony-pan.github.io/peelcss/">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>PeelCSS — CSS layout bug reducer</title>
+  <link rel="icon" href="data:image/svg+xml,{{favicon}}">
+  <style>{{style}}</style>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap mastInner">
+      <div class="brand">{{mark}}PeelCSS</div>
+      <span class="identity" data-zh="CSS 布局问题精简工具">CSS test case reducer</span>
+      <nav aria-label="Resources">
+        <button class="quiet" id="help"><i data-icon="book"></i><span data-zh="使用说明">Guide</span></button>
+        <button class="quiet" id="language" lang="zh-CN">中文</button>
+        <a class="github" href="https://github.com/Anthony-Pan/peelcss" target="_blank" rel="noreferrer">
+          <i data-icon="github"></i><span>GitHub</span><i data-icon="external"></i>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="heading">
+      <div>
+        <h1 data-zh="把 CSS 布局问题精简成可复现的例子">Shrink the code behind a CSS bug.</h1>
+        <p data-zh="粘贴 HTML 和 CSS，选择要保留的现象。每次删减都在浏览器里重新验证。">Paste HTML and CSS. Choose a layout problem to keep as the code gets smaller.</p>
+      </div>
+      <div class="tools">
+        <label class="example">
+          <i data-icon="layers"></i>
+          <select id="examples" aria-label="Load example"></select>
+          <i data-icon="down"></i>
+        </label>
+        <button id="open" class="secondary"><i data-icon="open"></i><span data-zh="打开文件">Open file</span></button>
+        <input id="file" type="file" hidden accept=".html,.htm,.css,.txt,text/html,text/css,text/plain">
+      </div>
+    </div>
+
+    <div class="settings">
+      <label class="wide"><span data-zh="检查项目">Check</span>
+        <span class="select"><select id="kind">
+          <option value="overflow-x" data-zh="横向溢出">Horizontal overflow</option>
+          <option value="overflow-y" data-zh="纵向溢出">Vertical overflow</option>
+          <option value="overlap" data-zh="元素重叠">Element overlap</option>
+          <option value="wrap" data-zh="文字换行">Text wrapping</option>
+        </select><i data-icon="down"></i></span>
+      </label>
+      <label class="selector"><span data-zh="目标选择器">Target selector</span>
+        <input id="target" spellcheck="false" autocomplete="off" placeholder="Page (optional)" maxlength="450">
+      </label>
+      <label class="selector" id="peerField" hidden><span data-zh="第二个选择器">Second selector</span>
+        <input id="peer" spellcheck="false" autocomplete="off" placeholder=".other" maxlength="450">
+      </label>
+      <label class="size"><span data-zh="出错宽度">Failing width</span><span class="units">
+        <input id="width" type="number" min="64" max="4096" inputmode="numeric"><span>px</span>
+      </span></label>
+      <label class="size"><span data-zh="正常宽度（可选）">Passing width</span><span class="units">
+        <input id="control" type="number" min="64" max="4096" inputmode="numeric" placeholder="Optional"><span>px</span>
+      </span></label>
+      <button id="run" class="primary"><i data-icon="reduce"></i><span data-zh="精简代码">Reduce code</span></button>
+    </div>
+
+    <div id="notice" class="notice" role="alert" hidden></div>
+    <section id="result" class="result" hidden>
+      <div class="resultInfo">
+        <i data-icon="verified"></i>
+        <div><strong id="score"></strong><p id="detail"></p></div>
+      </div>
+      <div class="tools">
+        <button class="secondary" id="markdown"><i data-icon="copy"></i><span data-zh="复制问题报告">Copy report</span></button>
+        <button class="secondary" id="download"><i data-icon="download"></i><span data-zh="下载 HTML">Save HTML</span></button>
+      </div>
+    </section>
+    <div id="announce" role="status" class="sr"></div>
+
+    <div class="workspace">
+      <div class="panel editor">
+        <div class="bar">
+          <div class="tabs">
+            <button id="htmlTab" aria-pressed="true"><i data-icon="html"></i>HTML</button>
+            <button id="cssTab" aria-pressed="false"><i data-icon="css"></i>CSS</button>
+          </div>
+          <div class="right">
+            <button class="quiet" id="use" hidden><i data-icon="edit"></i><span data-zh="编辑">Edit</span></button>
+            <button class="icon" id="restore" hidden title="Undo replacement"><i data-icon="undo"></i></button>
+            <button class="quiet" id="clear"><i data-icon="new"></i><span data-zh="清空">Clear</span></button>
+            <button class="icon" id="copy" title="Copy current tab"><i data-icon="copy"></i></button>
+          </div>
+        </div>
+        <div class="codeArea">
+          <div class="gutter" aria-hidden="true"><pre id="numbers"></pre></div>
+          <div class="textArea">
+            <pre aria-hidden="true" id="syntax"></pre>
+            <textarea aria-label="HTML source" id="editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" data-gramm="false"></textarea>
+          </div>
+        </div>
+        <div class="bottom codeBottom">
+          <div class="switch" id="version" hidden>
+            <button id="original" aria-pressed="false" data-zh="原始代码">Original</button>
+            <button id="reduced" aria-pressed="true" data-zh="精简结果">Reduced</button>
+          </div>
+          <span id="mode" data-zh="源代码">Source</span>
+          <span id="counts"></span>
+        </div>
+      </div>
+
+      <div class="panel preview">
+        <div class="bar">
+          <strong><i data-icon="screen"></i><span data-zh="实时预览">Live preview</span></strong>
+          <div class="right">
+            <div class="switch" id="viewports">
+              <button id="fail" aria-pressed="true"></button>
+              <button id="pass" aria-pressed="false"></button>
+            </div>
+            <button id="overlay" class="icon" aria-pressed="true" title="Toggle measurements"><i data-icon="ruler"></i></button>
+            <button id="expand" class="icon" title="Expand preview"><i data-icon="expand"></i></button>
+          </div>
+        </div>
+        <div id="stage" class="stage">
+          <div id="ruler"><span id="rulerLabel"></span></div>
+          <div id="frameWrap">
+            <div id="board">
+              <iframe id="preview" title="Static layout" sandbox="allow-same-origin" tabindex="-1" inert></iframe>
+              <div id="marks" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div id="empty" hidden><i data-icon="screen"></i><p></p></div>
+        </div>
+        <div class="bottom" id="statusline">
+          <span id="observed"></span><span id="passing"></span>
+        </div>
+      </div>
+    </div>
+
+    <div id="excluded" hidden data-zh="预览省略了不支持的标签、属性或外部资源。请确认问题仍与原页面一致。">Unsupported markup, attributes or resources were omitted. Check that the preview still matches your bug.</div>
+    <section id="evidence" hidden>
+      <h2 data-zh="逐条移除样式后会发生什么？">What changes if you remove one declaration?</h2>
+      <p data-zh="每次只移除精简结果中的一条声明，然后重新测量。数值变化不代表修复正确。">Each row is a separate measurement on the reduced example. Check the design before choosing a fix.</p>
+      <div id="effects"></div>
+    </section>
+    <footer class="foot">
+      <span><i data-icon="local"></i><span data-zh="只在本地处理静态代码，不上传。">Static snippets stay in your browser.</span></span>
+      <button id="offline" class="quiet"><i data-icon="download"></i><span data-zh="下载离线工具">Download offline app</span></button>
+    </footer>
+    <div id="progress" hidden></div>
+  </main>
+
+  <dialog id="guide">
+    <form method="dialog"><button class="icon" aria-label="Close"><i data-icon="x"></i></button></form>
+    <h2 data-zh="怎样精简一个布局问题？">How to reduce a layout bug</h2>
+    <ol>
+      <li data-zh="用示例开始，或清空后粘贴 HTML 片段和 CSS。支持 HTML 内的 style 标签。也可以拖入一个 HTML 或 CSS 文件。">Try an example or clear it and paste an HTML fragment and CSS. Embedded style tags work. You can also drop an HTML or CSS file.</li>
+      <li data-zh="选择检查类型，给出能唯一选中元素的 CSS 选择器。检查整页溢出时留空。重叠需要两个选择器，换行适用于单段横排文字。">Pick a check and one unique CSS selector. Leave it blank for page overflow. Overlap needs two selectors. Use wrapping for one block of horizontal text.</li>
+      <li data-zh="输入出错时的宽度。可以选择一个正常宽度做对照。视口高 800px，预览按比例缩放。">Set a width that fails. Optionally add a width where the symptom is absent. The viewport is 800 px high. The preview scales to fit.</li>
+      <li data-zh="精简后，切换原始代码与结果。下载静态 HTML，或复制含尺寸和代码的 Markdown 报告。快捷键为 Ctrl 或 ⌘ 加 Enter。">Reduce with Ctrl or ⌘ + Enter. Compare the original and reduced versions. Save standalone HTML or copy a Markdown report with measurements and code.</li>
+    </ol>
+    <h3 data-zh="使用范围">What it can check</h3>
+    <p data-zh="使用静态 HTML。脚本、外链资源、SVG、部分属性和样式会被省略。数值一致并不能保证根因相同，也不能保证代码全局最短。">Use static HTML. Scripts, external assets, SVG, some attributes and CSS are omitted. Matching measurements cannot guarantee an identical cause or the smallest possible result.</p>
+    <p data-zh="导出内容可能保留原文、类名和数据属性。只使用可信片段，分享前请检查敏感信息。">Use trusted snippets. Text, class names and data attributes can survive reduction. Review the output before sharing.</p>
+    <a href="https://github.com/Anthony-Pan/peelcss#how-it-works" target="_blank" rel="noreferrer" data-zh="查看算法说明">Read about the algorithm</a>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <script>{{script}}</script>
+</body>
+</html>

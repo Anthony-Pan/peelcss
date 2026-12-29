@@ -314,6 +314,34 @@
     return () => list.splice(index, 0, item);
   }
 
+  // A minimized box can be invisible. The download gets optional outlines,
+  // using structural paths rather than interpolating input selector strings.
+  // The raw HTML and CSS in the editor stay untouched.
+  function visibleExample(final, model, frames, spec) {
+    function path(node) {
+      if (typeof node === 'string') return node;
+      const indices = [];
+      while (node.parentNode) {
+        indices.unshift([...node.parentNode.children].indexOf(node) + 1);
+        node = node.parentNode;
+      }
+      return 'body' + indices.map(n => ' > :nth-child(' + n + ')').join('');
+    }
+    const { target, peer } = final.results[0];
+    const a = path(target), b = peer ? path(peer) : a + ' > *';
+    const widths = spec.width + 'px' + (spec.control ? ' and ' + spec.control + 'px' : '');
+    const note = '/* Check ' + names[spec.kind] + ' at ' + widths + ' (height ' + spec.height + 'px). Optional guides below. */';
+    const css = final.css + '\n\n' + note + '\n' +
+      a + ' { outline: 2px solid #6041df; background-color: #6041df12; }\n' +
+      b + ' { outline: 2px dashed #e44729; background-color: #ff57221c; }';
+    const annotated = standalone(final.html, css);
+    try {
+      const results = frames.map(frame => inspect(frame.reopen(annotated), spec, model.content.content));
+      if (compatible(final, { results })) return annotated;
+    } catch { /* A selector may be sensitive to the exported document. */ }
+    return standalone(final.html, final.css);
+  }
+
   // Try a whole group first. Split only the groups that change the measurement.
   // Each rejection restores the exact nodes in reverse mutation order.
   async function reduce(input, hooks = {}) {
@@ -411,7 +439,7 @@
       if (!compatible(original, final)) throw new Error('The standalone page produced a different result. Try a smaller static sample.');
       const after = summary(model, final);
       return {
-        before, after, html: after.html, css: after.css, document: after.document,
+        before, after, html: after.html, css: after.css, document: visibleExample(final, model, frames, spec),
         checks, limited: checks >= budget, verified: true, causes
       };
     } finally { close(); }
