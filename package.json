@@ -1,0 +1,21 @@
+{
+  "name": "peelcss",
+  "version": "0.1.0",
+  "description": "Reduce HTML and CSS while a real browser checks that the layout bug still happens.",
+  "license": "MIT",
+  "type": "module",
+  "repository": "github:Anthony-Pan/peelcss",
+  "homepage": "https://anthony-pan.github.io/peelcss/",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/hanken-grotesk": "6.0.1",
+    "@fontsource/ibm-plex-mono": "6.0.1",
+    "playwright": "1.66.1"
+  }
+}
