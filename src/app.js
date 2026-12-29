@@ -52,7 +52,7 @@
   const number = n => String(Math.round(n * 100) / 100);
   const spec = () => ({
     ...source, kind: $('kind').value, target: $('target').value.trim(), peer: $('peer').value.trim(),
-    width: Number($('width').value), control: Number($('control').value) || ($('control').value ? 0 : null)
+    range: $('range').checked, width: Number($('width').value), control: Number($('control').value) || ($('control').value ? 0 : null)
   });
 
   function notice(message) {
@@ -80,6 +80,10 @@
       [/Paste HTML.*/, '请先粘贴 HTML。'],
       [/Use a smaller.*/, '请缩小输入片段，最多 30 万字符和 2500 个元素。'],
       [/Target has no measurable.*|Both elements must.*/, '目标尺寸无法测量。请选择可见的块级元素。'],
+      [/Range mode requires.*/, '逐像素检查需要填写正常宽度。'],
+      [/Choose a range.*/, '逐像素检查的两端宽度最多相差 1,500px。'],
+      [/Cannot measure at (\d+)px.*/, '在 $1px 处无法测量目标，请确认它在整个区间内都可见。'],
+      [/Could not preserve.*/, '无法保留整个区间的测量结果。请缩小区间再试。'],
       [/The standalone page.*/, '独立文档的测量值发生了变化，请尝试更小的静态片段。']
     ];
     for (const [pattern, translated] of dictionary) if (pattern.test(message)) return message.replace(pattern, translated);
@@ -96,6 +100,7 @@
     $('language').lang = t('zh-CN', 'en');
     $('target').placeholder = ['overlap','wrap'].includes($('kind').value) ? '.selector' : t('Whole page', '整页');
     $('control').placeholder = t('Optional', '可选');
+    $('scrub').setAttribute('aria-label', t('Preview width', '预览宽度'));
     $('examples').setAttribute('aria-label', t('Load example', '加载示例'));
     document.body.dataset.drop = t('Drop an HTML or CSS file', '拖入 HTML 或 CSS 文件');
     for (const [id, en, cn] of [
@@ -175,6 +180,55 @@
     el.append(draw(document.createElement('i'), bad ? 'warning' : 'verified'), description);
   }
 
+  function rangeOption() {
+    const { width, control } = spec();
+    const available = Boolean(control && width);
+    $('range').disabled = !!job || !available;
+    if (!available) $('range').checked = false;
+    text('spanCount', available
+      ? (Math.abs(width - control) + 1).toLocaleString(zh ? 'zh-CN' : 'en-US') + t(' widths', ' 个宽度')
+      : t('Set widths', '需两个宽度'));
+    $('range').parentElement.title = t('Check all integer widths between the two values, inclusive.', '检查两个宽度之间的每个整数宽度，含两端。');
+  }
+
+  const interval = ([a, b]) => (a === b ? a : a + '–' + b) + 'px';
+
+  function goToWidth(width) {
+    if (!result?.range) return;
+    const s = spec();
+    view = width === s.width ? 'fail' : width === s.control ? 'control' : 'scan';
+    $('scrub').value = width;
+    paintPreview();
+  }
+
+  function paintScan() {
+    const range = result?.range;
+    $('scanResult').hidden = !range;
+    $('segments').replaceChildren();
+    $('bands').replaceChildren();
+    if (!range) return;
+    const { from, to, count, failures } = range;
+    const slider = $('scrub');
+    slider.min = from;
+    slider.max = to;
+    text('scanLow', from + 'px');
+    text('scanHigh', to + 'px');
+    text('verifiedWidths', t('Verified at ' + count + ' widths', '已验证 ' + count + ' 个宽度'));
+    for (const pair of failures) {
+      const [start, end] = pair;
+      const band = document.createElement('span');
+      band.style.left = (start - from) * 100 / count + '%';
+      band.style.width = (end - start + 1) * 100 / count + '%';
+      $('bands').append(band);
+      const button = document.createElement('button');
+      const mid = Math.floor((start + end) / 2);
+      button.textContent = interval(pair);
+      button.title = t('Preview at ', '预览 ') + mid + 'px';
+      button.onclick = () => goToWidth(mid);
+      $('segments').append(button);
+    }
+  }
+
   function mark(box, name) {
     const m = document.createElement('div');
     m.className = 'marker ' + name;
@@ -190,8 +244,18 @@
     const currentState = display();
     if (!currentState) return;
     const s = spec();
-    const width = view === 'fail' ? s.width : s.control;
-    const observation = currentState[view], b = observation.box, p = observation.peerBox;
+    const range = result?.range;
+    const width = view === 'scan' ? Number($('scrub').value) : view === 'fail' ? s.width : s.control;
+    const observation = view === 'scan' ? range?.[version][width - range.from] : currentState[view];
+    if (!observation || !width) return;
+    if (range) {
+      const label = width + 'px · ' + reading(observation);
+      $('scrub').value = width;
+      $('scrub').setAttribute('aria-valuetext', label);
+      text('reading', label);
+      $('reading').classList.toggle('failing', !!observation.amount);
+    }
+    const { box: b, peerBox: p } = observation;
     const stage = $('stage');
     const scale = Math.min(1, (stage.clientWidth - 40) / width);
     if (scale <= 0) return;
@@ -202,6 +266,7 @@
     Object.assign(board.style, { width: width + 'px', height: '800px', transform: 'scale(' + scale + ')' });
     // The unscaled iframe must not reserve scrollable space at its original size.
     $('frameWrap').style.width = $('ruler').style.width = w + 'px';
+    $('canvas').style.height = (800 * scale) + 'px';
     frame.style.height = h + 'px';
     text('rulerLabel', width + ' px' + (scale < .995 ? ' · ' + Math.round(scale * 100) + '%' : ''));
     $('marks').replaceChildren();
@@ -253,6 +318,7 @@
   }
 
   function paintResult() {
+    paintScan();
     $('result').hidden = !result;
     $('evidence').hidden = !result?.causes.length;
     $('effects').replaceChildren();
@@ -260,7 +326,7 @@
     const { before, after, checks, causes, limited } = result;
     const percent = Math.round(100 * (1 - after.bytes / before.bytes));
     const delta = percent > 0 ? percent + t('% smaller', '% 精简') : t('No further reduction', '无法继续精简');
-    text('score', delta + ' · ' + t('Verified ', '已复测 ') + reading(after.fail));
+    text('score', delta + ' · ' + reading(after.fail) + t(' at ', ' · ') + spec().width + 'px');
     text('detail', size(before.bytes) + ' → ' + size(after.bytes) + '  ·  ' +
       before.elements + ' → ' + after.elements + t(' elements', ' 个元素') + '  ·  ' +
       checks + t(' trials', ' 次试验') + (limited ? t(' (limit reached)', '（达到上限）') : ''));
@@ -273,11 +339,12 @@
         row.append(cell);
       }
       const outcome = document.createElement('span');
-      outcome.className = cause.without ? '' : 'absent';
+      outcome.className = cause.collapsed ? 'collapsed' : cause.without ? '' : 'absent';
       const unit = spec().kind === 'overlap' ? ' px²' : ' px';
-      outcome.textContent = spec().kind === 'wrap'
-        ? before.fail.lines + ' → ' + (cause.without + 1) + t(' lines', ' 行')
-        : number(before.fail.amount) + ' → ' + number(cause.without) + unit;
+      const change = spec().kind === 'wrap'
+        ? (cause.before + 1) + ' → ' + (cause.without + 1) + t(' lines', ' 行')
+        : number(cause.before) + ' → ' + number(cause.without) + unit;
+      outcome.textContent = cause.width + 'px · ' + (cause.collapsed ? t('Box collapsed', '元素尺寸变为 0') : change);
       row.append(outcome);
       $('effects').append(row);
     }
@@ -285,16 +352,21 @@
 
   function measure() {
     clearTimeout(timer);
+    rangeOption();
     let error;
     try {
       measured = source.html.trim() ? PeelCSS.analyze(spec()) : null;
       error = measured?.problem;
+      const { range, width, control } = spec();
+      if (!error && range && Math.abs(width - control) > 1500)
+        error = 'Choose a range spanning at most 1,500 px.';
     } catch (e) { measured = null; error = e.message; }
     notice(localize(error));
     $('run').disabled = !job && (!measured || !!error);
     paintPreview();
   }
   function change() {
+    rangeOption();
     result = null;
     sample = '';
     $('examples').value = '';
@@ -315,6 +387,7 @@
     source = { html: data.html || '', css: data.css || '' };
     sample = data.id || '';
     for (const name of fields) $(name).value = data[name] ?? '';
+    $('range').checked = !!data.range;
     $('peerField').hidden = $('kind').value !== 'overlap';
     tab = data.tab || 'html';
     version = 'original';
@@ -328,6 +401,7 @@
 
   function running(busy) {
     for (const el of [...fields.map($), $('examples'), $('open'), $('clear'), $('restore'), $('language')]) el.disabled = busy;
+    rangeOption();
     $('run').disabled = false;
     editor.readOnly = busy || version === 'reduced';
     draw($('run').querySelector('i'), busy ? 'x' : 'reduce');
@@ -338,15 +412,17 @@
   async function run() {
     if (job) { job.abort(); return; }
     measure();
-    if (!measured || measured.problem) return;
+    if (!measured || $('run').disabled) return;
     job = new AbortController();
     running(true);
     try {
       result = await PeelCSS.reduce(spec(), {
         signal: job.signal,
-        onProgress({ checks }) {
+        onProgress({ phase, width, from, to, checks }) {
           $('progress').hidden = false;
-          text('progress', t('Testing removals · ', '正在验证删减 · ') + checks);
+          text('progress', phase === 'Scan'
+            ? t('Checking widths · ', '正在检查宽度 · ') + (width - from + 1) + ' / ' + (to - from + 1)
+            : t('Testing removals · ', '正在验证删减 · ') + checks);
         }
       });
       version = 'reduced';
@@ -397,6 +473,11 @@
     const out = [ '### ' + title, '', t('Target', '选择器') + '  ' + escape(targets).replaceAll(String.fromCharCode(96), '&#96;').replace(/\s+/g, ' '),
       '', '- ' + s.width + ' × 800 px — ' + reading(after.fail) ];
     if (s.control) out.push('- ' + s.control + ' × 800 px — ' + reading(after.control));
+    if (result.range) {
+      const { from, to, count, failures } = result.range;
+      out.push('- ' + t('Verified at ' + count + ' widths', '已验证 ' + count + ' 个宽度') +
+        ' (' + interval([from, to]) + ')', '- ' + t('Fails at ', '出错区间为 ') + failures.map(interval).join(t(', ', '、')));
+    }
     out.push('', t('Open this HTML at the viewport sizes above.', '用上述视口尺寸打开此 HTML。'), '',
       fence + 'html', code, fence, '');
     return out.join('\n');
@@ -451,12 +532,13 @@
   $('language').onclick = () => {
     zh = !zh; labels(); paintEditor(); measure(); paintResult();
   };
+  $('scrub').oninput = e => goToWidth(Number(e.target.value));
   $('fail').onclick = () => { view = 'fail'; paintPreview(); };
   $('pass').onclick = () => { view = 'control'; paintPreview(); };
   $('overlay').onclick = () => { overlay = !overlay; pressed('overlay', overlay); previewLayout(); };
   $('expand').onclick = expand;
   new ResizeObserver(() => previewLayout()).observe($('stage'));
-  for (const name of fields) $(name).addEventListener('input', () => {
+  for (const name of [...fields, 'range']) $(name).addEventListener('input', () => {
     if (version === 'reduced') {
       version = 'original';
       paintEditor(true);

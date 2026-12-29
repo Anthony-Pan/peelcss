@@ -27,3 +27,15 @@ test('CLI creates a local file, reports measurements as JSON, and refuses to ove
   await assert.rejects(cli('https://example.invalid/'), /local/);
   await assert.rejects(cli('examples/overflow.html', '--width', 'NaN'), /whole number/);
 });
+
+test('CLI --range reports disjoint inclusive intervals without emitting source', async () => {
+  const args = ['examples/breakpoints.html', '--target', '.tray', '--width', '390',
+    '--browser', process.env.BROWSER || 'chromium', '--range', '--json'];
+  const { stdout } = await cli(...args, '--control', '768');
+  const stats = JSON.parse(stdout);
+  assert.deepEqual(stats.range, { from: 390, to: 768, count: 379, failures: [[390, 449], [501, 505]] });
+  assert.equal(stats.fail, 60);
+  assert.equal(stats.verified, true);
+  assert.doesNotMatch(stdout, /@media|\.tray|<section/);
+  await assert.rejects(cli(...args), /requires a passing width/);
+});

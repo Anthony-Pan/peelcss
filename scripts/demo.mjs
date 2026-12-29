@@ -41,6 +41,22 @@ try {
   await page.click('#original');
   await page.mouse.move(0, 0);
   await capture(1.8);
+
+  await page.selectOption('#examples', 'breakpoints');
+  await page.click('#run');
+  await page.locator('#segments button').last().click();
+  await page.click('#original');
+  await page.click('#htmlTab');
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.setViewportSize({ width: 1250, height: 1260 });
+  await page.waitForFunction(() => document.querySelector('#scrub').value === '503');
+  const clip = await page.evaluate(() => {
+    const { x, y, width } = document.querySelector('#scanResult').getBoundingClientRect();
+    const { bottom } = document.querySelector('.workspace').getBoundingClientRect();
+    return { x: x - 12, y: y - 12, width: width + 24, height: bottom - y + 24 };
+  });
+  await page.screenshot({ path: 'docs/breakpoints.png', clip });
 } finally { await browser.close(); }
 await writeFile(dir + 'frames.txt', frames.join('\n') + "\nfile 'frame-0.png'\n");
 execFileSync('ffmpeg', ['-v','error','-y','-f','concat','-i',dir+'frames.txt',

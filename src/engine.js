@@ -130,6 +130,12 @@
         doc.body.innerHTML = html;
         return doc;
       },
+      resize(nextWidth) {
+        node.style.width = nextWidth + 'px';
+        node.getBoundingClientRect(); // flush the parent layout before measuring the nested document
+        if (doc.defaultView.innerWidth !== nextWidth) throw new Error('Viewport resize failed.');
+        return doc;
+      },
       reopen(source) {
         doc.open();
         doc.write(source);
@@ -211,10 +217,18 @@
     return { left, top, width, height };
   };
 
-  function inspect(doc, spec, source) {
+  function geometry(doc, spec) {
     const reading = measure(doc, spec);
     const target = select(doc, spec.target);
     const peer = spec.kind === 'overlap' ? select(doc, spec.peer) : null;
+    reading.box = target === doc.documentElement
+      ? { left: 0, top: 0, width: target.clientWidth, height: target.clientHeight } : rect(target);
+    reading.peerBox = peer && rect(peer);
+    return { reading, target, peer };
+  }
+
+  function inspect(doc, spec, source) {
+    const { reading, target, peer } = geometry(doc, spec);
     // Pin selectors to their source nodes across removals. A positional
     // selector must not silently switch to a look-alike sibling.
     const rendered = [...doc.body.querySelectorAll('*')];
@@ -227,9 +241,6 @@
         throw new Error('Use a target in the body of a well-formed HTML fragment.');
       return originals[index];
     }
-    const root = target === doc.documentElement;
-    reading.box = root ? { left: 0, top: 0, width: target.clientWidth, height: target.clientHeight } : rect(target);
-    reading.peerBox = peer && rect(peer);
     return { reading, target: identify(target), peer: peer && identify(peer) };
   }
 
@@ -263,14 +274,22 @@
     };
   }
 
+  function collapsedBox(before, after) {
+    return (before.box.height > 0 && after.box.height === 0) ||
+      (before.box.width > 0 && after.box.width === 0);
+  }
+
+  function equalMetric(a, b) {
+    // Engines can preserve scrollWidth on a zero-height box. Retain
+    // nonzero target dimensions even when the overflow score is identical.
+    return !!b && !collapsedBox(a, b) && a.amount === b.amount && (!a.amount || (a.x === b.x && a.y === b.y));
+  }
+
   function compatible(original, candidate) {
     return original.results.every(({ reading, target, peer }, i) => {
       const other = candidate.results[i];
       if (target !== other.target || peer !== other.peer) return false;
-      const next = other.reading;
-      return i === 0
-        ? reading.amount === next.amount && reading.x === next.x && reading.y === next.y
-        : !next.amount;
+      return equalMetric(reading, other.reading);
     });
   }
 
@@ -280,11 +299,12 @@
     return '';
   }
 
-  function create(input) {
+  function create(input, guards = []) {
     const spec = options(input);
     const model = prepare(spec);
     const frames = [viewport(spec.width, spec.height)];
     if (spec.control) frames.push(viewport(spec.control, spec.height));
+    for (const width of guards) frames.push(viewport(width, spec.height));
     return { spec, model, frames, close: () => frames.forEach(frame => frame.close()) };
   }
 
@@ -344,8 +364,8 @@
 
   // Try a whole group first. Split only the groups that change the measurement.
   // Each rejection restores the exact nodes in reverse mutation order.
-  async function reduce(input, hooks = {}) {
-    const { spec, model, frames, close } = create(input);
+  async function reduceAtPoints(input, hooks, guards) {
+    const { spec, model, frames, close } = create(input, guards);
     const { signal, onProgress, budget = 1200 } = hooks;
     const root = model.content.content;
     let checks = 0, accepted = 0, lastYield = performance.now(), phase = 'HTML';
@@ -419,9 +439,11 @@
         if (accepted === previous) break;
       }
 
+      const baseline = snapshot(model, frames, spec);
       phase = 'Evidence';
       const causes = [];
       let probes = 0;
+      const widths = [spec.width, ...(spec.control ? [spec.control] : []), ...guards];
       // One change at a time, on the final sample. A disappearing element
       // isn't evidence that removing a property resolves the symptom.
       for (const rule of walkRules(model.rules)) {
@@ -430,9 +452,17 @@
           const undo = removeItem(rule.props, line);
           const result = await check();
           undo();
-          if (!result || result.results[0].target !== original.results[0].target) continue;
-          const without = result.results[0].reading.amount;
-          if (without !== before.fail.amount) causes.push({ selector: rule.label, declaration: line, without });
+          if (!result) continue;
+          // Prefer the requested failing width. A rule limited to a different
+          // breakpoint can still be explained by a control or a guard.
+          for (let i = 0; i < widths.length; i++) {
+            const a = baseline.results[i], b = result.results[i];
+            if (a.target !== b.target || a.peer !== b.peer || a.reading.amount === b.reading.amount) continue;
+            const collapsed = collapsedBox(a.reading, b.reading);
+            causes.push({ selector: rule.label, declaration: line, width: widths[i],
+              before: a.reading.amount, without: b.reading.amount, collapsed });
+            break;
+          }
         }
       }
       const final = snapshot(model, frames, spec, true);
@@ -443,6 +473,91 @@
         checks, limited: checks >= budget, verified: true, causes
       };
     } finally { close(); }
+  }
+
+  // Widths between the two requested endpoints can have independent media
+  // queries. Reuse one frame per sweep, then add mismatches as extra tests.
+  async function scan(spec, source, hooks, baseline = false) {
+    const from = Math.min(spec.width, spec.control);
+    const to = Math.max(spec.width, spec.control);
+    const frame = viewport(from, spec.height);
+    let lastYield = performance.now();
+    const rows = [];
+    try {
+      frame.reopen(source);
+      for (let width = from; width <= to; width++) {
+        hooks.signal?.throwIfAborted();
+        if (performance.now() - lastYield > 14) {
+          hooks.onProgress?.({ phase: 'Scan', width, from, to });
+          await new Promise(resolve => setTimeout(resolve, 0));
+          hooks.signal?.throwIfAborted();
+          lastYield = performance.now();
+        }
+        const doc = frame.resize(width);
+        try { rows.push(geometry(doc, spec).reading); }
+        catch (e) {
+          if (baseline) throw new Error('Cannot measure at ' + width + 'px. ' + e.message);
+          rows.push(null);
+        }
+      }
+      return rows;
+    } finally { frame.close(); }
+  }
+
+  function spans(rows, from, include) {
+    const intervals = [];
+    let start = null;
+    for (let i = 0; i <= rows.length; i++) {
+      if (i < rows.length && include(rows[i], i)) start ??= from + i;
+      else if (start != null) {
+        intervals.push([start, from + i - 1]);
+        start = null;
+      }
+    }
+    return intervals;
+  }
+
+  async function reduce(input, hooks = {}) {
+    hooks.signal?.throwIfAborted();
+    if (!input.range) return reduceAtPoints(input, hooks, []);
+    const spec = options(input);
+    if (!spec.control) throw new Error('Range mode requires a passing width.');
+    const from = Math.min(spec.width, spec.control);
+    const to = Math.max(spec.width, spec.control);
+    if (to - from > 1500) throw new Error('Choose a range spanning at most 1,500 px.');
+    const initial = analyze(spec);
+    if (initial.problem) throw new Error(initial.problem);
+    const original = await scan(spec, initial.document, hooks, true);
+    const failures = spans(original, from, row => row.amount > 0);
+    const guards = new Set();
+    const budget = hooks.budget ?? 1200;
+    let trials = 0;
+    for (let attempt = 0; attempt < 5 && trials < budget; attempt++) {
+      const result = await reduceAtPoints(spec, {
+        ...hooks, budget: budget - trials,
+        onProgress: event => hooks.onProgress?.({ ...event, checks: trials + event.checks })
+      }, [...guards]);
+      trials += result.checks;
+      const reduced = await scan(spec, result.after.document, hooks);
+      const differences = spans(original, from, (row, i) => !equalMetric(row, reduced[i]));
+      if (!differences.length) {
+        if (result.document !== result.after.document) {
+          const guided = await scan(spec, result.document, hooks);
+          if (!original.every((row, i) => equalMetric(row, guided[i]))) result.document = result.after.document;
+        }
+        return { ...result, checks: trials, range: {
+          from, to, count: original.length, failures, guards: [...guards], original, reduced
+        } };
+      }
+      const previous = guards.size;
+      for (const [start, end] of differences) {
+        for (const width of [Math.floor((start + end) / 2), start, end]) {
+          if (guards.size < 12 && width !== from && width !== to) guards.add(width);
+        }
+      }
+      if (guards.size === previous) break;
+    }
+    throw new Error('Could not preserve the full range. Try a narrower interval.');
   }
 
   window.PeelCSS = Object.freeze({ analyze, reduce });

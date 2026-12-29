@@ -181,5 +181,60 @@ p { margin: 0; color: #d8e3df; }`
 aside { margin: 26px; background: #ffdfcf; border-radius: 14px; padding: 24px; }
 strong { font-size: 20px; }
 p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
+  },
+  {
+    id: 'breakpoints', name: ['Hidden breakpoint', '隐藏断点'], kind: 'overflow-x',
+    target: '.tray', width: 390, control: 768, range: true,
+    html: `<header>
+  <small>EXPRESS · LINE 2</small>
+  <h1>Airport shuttle</h1>
+</header>
+<section class="tray">
+  <div class="route">
+    <span>Central</span>
+    <span>Harbor</span>
+    <span>Terminal 1</span>
+    <span>Terminal 2</span>
+  </div>
+</section>
+<footer>Boarding opens in 6 minutes</footer>`,
+    css: `body {
+  margin: 0;
+  font: 16px Arial, sans-serif;
+  color: #151d36;
+  background: #f7f6f1;
+}
+header { padding: 34px 24px 24px; }
+small { letter-spacing: 2px; color: #5142cc; }
+h1 { margin: 10px 0; }
+.tray { overflow: hidden; }
+.route {
+  display: flex;
+  align-items: center;
+  width: 450px;
+  height: 100px;
+  background: #22234e;
+  color: #fff;
+}
+.route span {
+  flex: 1;
+  border-top: 4px solid #c4f67e;
+  padding-top: 16px;
+  text-align: center;
+  font-size: 14px;
+}
+.route span::before {
+  content: "";
+  display: block;
+  width: 10px; height: 10px;
+  margin: -26px auto 12px;
+  background: #22234e;
+  border: 3px solid #c4f67e;
+  border-radius: 50%;
+}
+@media (min-width: 501px) and (max-width: 505px) {
+  .route { width: 560px; }
+}
+footer { padding: 24px; font-size: 14px; }`
   }
 ];

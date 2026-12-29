@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-r4jY8NGkAlvjHYr4YM3oSBl3KvGQ2xtKIHWso0oIUIA='; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="Shrink HTML and CSS to a small reproducible example of overflow, overlap or wrapping. Check two viewport widths, inspect individual declarations, and export offline.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FQ4x4jqVJk0AQYFN76P01LamahsuoHTYO4r/y9KUVIs='; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Shrink HTML and CSS to a small reproducible example of overflow, overlap or wrapping. Check every width in a range, inspect individual declarations, and export offline.">
   <meta name="theme-color" content="#f7f7fb">
   <meta property="og:title" content="PeelCSS — CSS layout bug reducer">
-  <meta property="og:description" content="Paste a broken layout. Remove the code you don't need. Verify the same symptom at two screen widths.">
+  <meta property="og:description" content="Paste a broken layout. Remove the code you don't need. Keep the same failing widths, even across narrow breakpoints.">
   <meta property="og:image" content="https://anthony-pan.github.io/peelcss/preview.png">
   <meta property="og:url" content="https://anthony-pan.github.io/peelcss/">
   <meta name="twitter:card" content="summary_large_image">
@@ -120,7 +120,7 @@ select { appearance: none; -webkit-appearance: none; padding: 0 32px 0 12px; }
   color: var(--sub);
 }
 .example > i:first-child { left: 12px; right: auto; color: var(--violet); }
-.example select { height: 100%; border: 0; background: none; padding-left: 37px; width: 189px; text-overflow: ellipsis; border-radius: 8px; }
+.example select { height: 100%; border: 0; background: none; padding-left: 37px; width: 210px; text-overflow: ellipsis; border-radius: 8px; }
 .example i:last-child svg, .select i svg { width: 15px; height: 15px; }
 .settings {
   align-items: flex-end;
@@ -136,6 +136,25 @@ select { appearance: none; -webkit-appearance: none; padding: 0 32px 0 12px; }
 .settings label.selector { flex: 2; }
 .settings input, .settings select { width: 100%; font-size: .96rem; min-width: 0; }
 .settings input { padding: 0 12px; font-variant-numeric: tabular-nums; caret-color: var(--violet); }
+.settings label.size { min-width: 106px; }
+.settings label.rangeOption { flex: 0 0 126px; }
+.rangeChoice {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rangeChoice:has(:checked) { color: #5032c2; background: #f4f1ff; border-color: #b7a8f1; }
+.rangeChoice:has(:disabled) { color: var(--sub); background: var(--paper); cursor: default; }
+.rangeChoice:has(:enabled):hover { border-color: #9984e6; }
+.settings #range { appearance: auto; accent-color: var(--violet); padding: 0; margin: 0; width: 16px; height: 16px; cursor: inherit; }
 .settings .selector input { font: .89rem var(--mono); }
 .settings .units input { padding-right: 35px; appearance: textfield; }
 input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-appearance: none; }
@@ -161,6 +180,57 @@ input::placeholder { color: #727181; }
 .resultInfo strong { font-size: 1.1rem; }
 .resultInfo p { color: #4b6156; font-size: .92rem; margin-top: 2px; }
 .result .secondary { height: 36px; font-size: .87rem; }
+#scanResult {
+  padding: 13px 20px;
+  border-radius: 12px;
+  background: white;
+  border: 1px solid var(--line);
+  margin-top: 12px;
+  font-size: .92rem;
+}
+.scanInfo, .scanTrack, #segments { display: flex; align-items: center; gap: 8px; }
+.scanInfo { flex-wrap: wrap; font-weight: 630; }
+.scanInfo:first-child { justify-content: space-between; }
+.scanInfo:last-child { font-size: .87rem; color: var(--sub); }
+#reading { color: var(--success); font-variant-numeric: tabular-nums; }
+#reading.failing { color: var(--danger); }
+#segments { flex-wrap: wrap; max-height: 110px; overflow: auto; padding: 5px; margin: -5px; }
+#segments button { font: 13px var(--mono); padding: 3px 8px; border-radius: 6px; color: #952e1f; background: #ffefe9; }
+#segments button:hover { background: #ffddd1; }
+.scanTrack { font: 12px var(--mono); color: var(--sub); gap: 14px; margin: 4px 0; }
+.rail { flex: 1; position: relative; height: 32px; }
+#bands { position: absolute; inset: 12px 8px; background: #9cd5bc; border-radius: 3px; overflow: hidden; }
+#bands span { position: absolute; height: 100%; background: #f26a4b; min-width: 2px; }
+#scrub {
+  appearance: none;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  inset: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+#scrub::-webkit-slider-thumb {
+  appearance: none;
+  width: 17px;
+  height: 23px;
+  border-radius: 6px;
+  background: linear-gradient(var(--violet) 7px, transparent 7px 16px, var(--violet) 16px);
+  border-inline: 4px solid var(--violet);
+  box-shadow: 0 0 0 2px #fff, 0 1px 6px #3020696b;
+}
+#scrub::-moz-range-thumb {
+  border: 0;
+  box-sizing: border-box;
+  width: 17px;
+  height: 23px;
+  border-radius: 6px;
+  background: linear-gradient(var(--violet) 7px, transparent 7px 16px, var(--violet) 16px);
+  border-inline: 4px solid var(--violet);
+  box-shadow: 0 0 0 2px #fff, 0 1px 6px #3020696b;
+}
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, .98fr) minmax(0, 1.05fr);
@@ -285,6 +355,7 @@ body:has(.expanded) { overflow: hidden; }
   scrollbar-color: #b7b6c7 #f7f7f9;
   background: #fff;
 }
+#canvas { position: relative; width: 100%; overflow: clip; }
 #board { position: absolute; left: 0; top: 0; transform-origin: top left; }
 #preview, #marks { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; }
 #preview { background: #fff; pointer-events: none; }
@@ -310,11 +381,12 @@ body:has(.expanded) { overflow: hidden; }
 h2 { font-size: 1.34rem; line-height: 1.25; letter-spacing: -.02em; }
 #evidence p, dialog p { color: var(--sub); margin-top: 6px; }
 #effects { margin-top: 14px; border: 1px solid var(--line); background: white; border-radius: 12px; overflow: hidden; }
-.effect { display: grid; gap: 12px; grid-template-columns: 1fr 1.6fr 1fr; padding: 11px 16px; align-items: center; }
+.effect { display: grid; gap: 12px; grid-template-columns: 1fr 1.6fr minmax(170px, 1fr); padding: 11px 16px; align-items: center; }
 .effect + .effect { border-top: 1px solid var(--line); }
 .effect code { font: .87rem/1.5 var(--mono); overflow-wrap: anywhere; }
 .effect code:first-child { color: #4e30b6; }
 .effect span { text-align: right; font-size: .92rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.effect span.collapsed { color: var(--sub); }
 .effect span.absent { color: var(--success); }
 #toast, #progress { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 12px 20px; color: white; background: #242137; font-weight: 600; border-radius: 10px; z-index: 10; max-width: 92vw; width: max-content; }
 dialog { width: min(92vw, 555px); padding: 30px; border: 0; border-radius: 16px; color: var(--ink); }
@@ -342,10 +414,12 @@ body.dropping::after { content: attr(data-drop); display: grid; place-items: cen
   .heading { align-items: flex-start; flex-direction: column; margin: 24px 0 18px; }
   .workspace { gap: 12px; }
   .settings { flex-wrap: wrap; }
-  .settings label.selector { flex: 1 1 145px; }
+  .settings label.selector { flex: 1 1 48%; }
   .settings .primary { flex: 1; }
+  .settings label.wide { flex-basis: 32%; }
+  .settings .rangeOption { min-width: 126px; }
   .settings:has(#peerField:not([hidden])) .selector { flex: 1 1 25%; }
-  .settings:has(#peerField:not([hidden])) .size { flex: 1 1 30%; }
+  .settings:has(#peerField:not([hidden])) .size { flex: 1; }
   .bar { gap: 4px; padding-inline: 12px; }
   .bar strong i, .editor #clear i { display: none; }
   #statusline { flex-wrap: wrap; align-content: center; gap: 3px 9px; }
@@ -364,7 +438,8 @@ body.dropping::after { content: attr(data-drop); display: grid; place-items: cen
   .preview { height: 505px; order: -1; }
   .settings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .settings label, .settings label.wide, .settings label.size { min-width: 0; }
-  .settings label.wide, .settings label.selector, .primary { grid-column: span 2; }
+  .settings label.wide, .settings label.selector { grid-column: span 2; }
+  .primary { padding-inline: 8px; font-size: .95rem; }
   .settings:has(#peerField:not([hidden])) .wide { grid-column: span 4; }
   .bar strong i, .editor #clear i { display: inline-flex; }
   .switch button { padding: 0 10px; }
@@ -390,7 +465,12 @@ body.dropping::after { content: attr(data-drop); display: grid; place-items: cen
   .settings:has(#peerField:not([hidden])) .selector { grid-column: span 1; }
   .settings label > span:first-child { margin-bottom: 4px; }
   .settings input, .settings select, .settings .selector input { font-size: 1rem; }
-  .primary { height: 44px; margin-top: 3px; }
+  .primary { height: 42px; padding: 0 5px; gap: 6px; }
+  .primary i svg { width: 16px; }
+  #scanResult { padding: 12px; }
+  .scanInfo { gap: 4px 8px; }
+  .scanTrack { gap: 8px; }
+  .scanInfo:first-child { font-size: .88rem; }
   .workspace { margin-top: 12px; }
   .panel { grid-template-rows: 47px 1fr 44px; border-radius: 13px; }
   .editor { height: 315px; }
@@ -417,6 +497,7 @@ body.dropping::after { content: attr(data-drop); display: grid; place-items: cen
 }
 @media (max-width: 375px) {
   #statusline { font-size: .76rem; }
+  .primary i { display: none; }
   .bar strong { font-size: .8rem; }
   .tabs i, .secondary i, .preview .bar strong { display: none; }
   .preview .right { width: 100%; justify-content: space-between; }
@@ -425,6 +506,7 @@ body.dropping::after { content: attr(data-drop); display: grid; place-items: cen
 }
 @media (forced-colors: active) {
   #syntax { visibility: hidden; }
+  #scrub { appearance: auto; }
   #editor { color: CanvasText; }
   #editor::selection { color: HighlightText; background: Highlight; }
 }</style>
@@ -699,6 +781,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <label class="size"><span data-zh="正常宽度（可选）">Passing width</span><span class="units">
         <input id="control" type="number" min="64" max="4096" inputmode="numeric" placeholder="Optional"><span>px</span>
       </span></label>
+      <label class="rangeOption">
+        <span data-zh="逐像素检查">Check every px</span>
+        <span class="rangeChoice">
+          <input id="range" type="checkbox"><span id="spanCount"></span>
+        </span>
+      </label>
       <button id="run" class="primary"><i data-icon="reduce"></i><span data-zh="精简代码">Reduce code</span></button>
     </div>
 
@@ -711,6 +799,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <div class="tools">
         <button class="secondary" id="markdown"><i data-icon="copy"></i><span data-zh="复制问题报告">Copy report</span></button>
         <button class="secondary" id="download"><i data-icon="download"></i><span data-zh="下载 HTML">Save HTML</span></button>
+      </div>
+    </section>
+    <section id="scanResult" hidden>
+      <div class="scanInfo">
+        <span id="verifiedWidths"></span>
+        <span class="scanMetric" id="reading"></span>
+      </div>
+      <div class="scanTrack">
+        <span id="scanLow"></span>
+        <div class="rail">
+          <div id="bands" aria-hidden="true"></div>
+          <input id="scrub" type="range" step="1" aria-label="Preview width">
+        </div>
+        <span id="scanHigh"></span>
+      </div>
+      <div class="scanInfo">
+        <span data-zh="出错区间">Fails at</span><span id="segments"></span>
       </div>
     </section>
     <div id="announce" role="status" class="sr"></div>
@@ -761,10 +866,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <div id="stage" class="stage">
           <div id="ruler"><span id="rulerLabel"></span></div>
           <div id="frameWrap">
-            <div id="board">
+            <div id="canvas"><div id="board">
               <iframe id="preview" title="Static layout" sandbox="allow-same-origin" tabindex="-1" inert></iframe>
               <div id="marks" aria-hidden="true"></div>
-            </div>
+            </div></div>
           </div>
           <div id="empty" hidden><i data-icon="screen"></i><p></p></div>
         </div>
@@ -794,6 +899,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <li data-zh="用示例开始，或清空后粘贴 HTML 片段和 CSS。支持 HTML 内的 style 标签。也可以拖入一个 HTML 或 CSS 文件。">Try an example or clear it and paste an HTML fragment and CSS. Embedded style tags work. You can also drop an HTML or CSS file.</li>
       <li data-zh="选择检查类型，给出能唯一选中元素的 CSS 选择器。检查整页溢出时留空。重叠需要两个选择器，换行适用于单段横排文字。">Pick a check and one unique CSS selector. Leave it blank for page overflow. Overlap needs two selectors. Use wrapping for one block of horizontal text.</li>
       <li data-zh="输入出错时的宽度。可以选择一个正常宽度做对照。视口高 800px，预览按比例缩放。">Set a width that fails. Optionally add a width where the symptom is absent. The viewport is 800 px high. The preview scales to fit.</li>
+      <li data-zh="开启逐像素检查可以保留中间断点。两端相差最多 1,500px。完成后点击出错区间，或拖动滑块查看每个宽度。">Check every px to preserve intermediate breakpoints. The two widths can be up to 1,500 px apart. Click a failure interval or move the slider to preview any tested width.</li>
       <li data-zh="精简后，切换原始代码与结果。下载静态 HTML，或复制含尺寸和代码的 Markdown 报告。快捷键为 Ctrl 或 ⌘ 加 Enter。">Reduce with Ctrl or ⌘ + Enter. Compare the original and reduced versions. Save standalone HTML or copy a Markdown report with measurements and code.</li>
     </ol>
     <h3 data-zh="使用范围">What it can check</h3>
@@ -934,6 +1040,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         doc.body.innerHTML = html;
         return doc;
       },
+      resize(nextWidth) {
+        node.style.width = nextWidth + 'px';
+        node.getBoundingClientRect(); // flush the parent layout before measuring the nested document
+        if (doc.defaultView.innerWidth !== nextWidth) throw new Error('Viewport resize failed.');
+        return doc;
+      },
       reopen(source) {
         doc.open();
         doc.write(source);
@@ -1015,10 +1127,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return { left, top, width, height };
   };
 
-  function inspect(doc, spec, source) {
+  function geometry(doc, spec) {
     const reading = measure(doc, spec);
     const target = select(doc, spec.target);
     const peer = spec.kind === 'overlap' ? select(doc, spec.peer) : null;
+    reading.box = target === doc.documentElement
+      ? { left: 0, top: 0, width: target.clientWidth, height: target.clientHeight } : rect(target);
+    reading.peerBox = peer && rect(peer);
+    return { reading, target, peer };
+  }
+
+  function inspect(doc, spec, source) {
+    const { reading, target, peer } = geometry(doc, spec);
     // Pin selectors to their source nodes across removals. A positional
     // selector must not silently switch to a look-alike sibling.
     const rendered = [...doc.body.querySelectorAll('*')];
@@ -1031,9 +1151,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         throw new Error('Use a target in the body of a well-formed HTML fragment.');
       return originals[index];
     }
-    const root = target === doc.documentElement;
-    reading.box = root ? { left: 0, top: 0, width: target.clientWidth, height: target.clientHeight } : rect(target);
-    reading.peerBox = peer && rect(peer);
     return { reading, target: identify(target), peer: peer && identify(peer) };
   }
 
@@ -1067,14 +1184,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     };
   }
 
+  function collapsedBox(before, after) {
+    return (before.box.height > 0 && after.box.height === 0) ||
+      (before.box.width > 0 && after.box.width === 0);
+  }
+
+  function equalMetric(a, b) {
+    // Engines can preserve scrollWidth on a zero-height box. Retain
+    // nonzero target dimensions even when the overflow score is identical.
+    return !!b && !collapsedBox(a, b) && a.amount === b.amount && (!a.amount || (a.x === b.x && a.y === b.y));
+  }
+
   function compatible(original, candidate) {
     return original.results.every(({ reading, target, peer }, i) => {
       const other = candidate.results[i];
       if (target !== other.target || peer !== other.peer) return false;
-      const next = other.reading;
-      return i === 0
-        ? reading.amount === next.amount && reading.x === next.x && reading.y === next.y
-        : !next.amount;
+      return equalMetric(reading, other.reading);
     });
   }
 
@@ -1084,11 +1209,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return '';
   }
 
-  function create(input) {
+  function create(input, guards = []) {
     const spec = options(input);
     const model = prepare(spec);
     const frames = [viewport(spec.width, spec.height)];
     if (spec.control) frames.push(viewport(spec.control, spec.height));
+    for (const width of guards) frames.push(viewport(width, spec.height));
     return { spec, model, frames, close: () => frames.forEach(frame => frame.close()) };
   }
 
@@ -1148,8 +1274,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
   // Try a whole group first. Split only the groups that change the measurement.
   // Each rejection restores the exact nodes in reverse mutation order.
-  async function reduce(input, hooks = {}) {
-    const { spec, model, frames, close } = create(input);
+  async function reduceAtPoints(input, hooks, guards) {
+    const { spec, model, frames, close } = create(input, guards);
     const { signal, onProgress, budget = 1200 } = hooks;
     const root = model.content.content;
     let checks = 0, accepted = 0, lastYield = performance.now(), phase = 'HTML';
@@ -1223,9 +1349,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (accepted === previous) break;
       }
 
+      const baseline = snapshot(model, frames, spec);
       phase = 'Evidence';
       const causes = [];
       let probes = 0;
+      const widths = [spec.width, ...(spec.control ? [spec.control] : []), ...guards];
       // One change at a time, on the final sample. A disappearing element
       // isn't evidence that removing a property resolves the symptom.
       for (const rule of walkRules(model.rules)) {
@@ -1234,9 +1362,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           const undo = removeItem(rule.props, line);
           const result = await check();
           undo();
-          if (!result || result.results[0].target !== original.results[0].target) continue;
-          const without = result.results[0].reading.amount;
-          if (without !== before.fail.amount) causes.push({ selector: rule.label, declaration: line, without });
+          if (!result) continue;
+          // Prefer the requested failing width. A rule limited to a different
+          // breakpoint can still be explained by a control or a guard.
+          for (let i = 0; i < widths.length; i++) {
+            const a = baseline.results[i], b = result.results[i];
+            if (a.target !== b.target || a.peer !== b.peer || a.reading.amount === b.reading.amount) continue;
+            const collapsed = collapsedBox(a.reading, b.reading);
+            causes.push({ selector: rule.label, declaration: line, width: widths[i],
+              before: a.reading.amount, without: b.reading.amount, collapsed });
+            break;
+          }
         }
       }
       const final = snapshot(model, frames, spec, true);
@@ -1247,6 +1383,91 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         checks, limited: checks >= budget, verified: true, causes
       };
     } finally { close(); }
+  }
+
+  // Widths between the two requested endpoints can have independent media
+  // queries. Reuse one frame per sweep, then add mismatches as extra tests.
+  async function scan(spec, source, hooks, baseline = false) {
+    const from = Math.min(spec.width, spec.control);
+    const to = Math.max(spec.width, spec.control);
+    const frame = viewport(from, spec.height);
+    let lastYield = performance.now();
+    const rows = [];
+    try {
+      frame.reopen(source);
+      for (let width = from; width <= to; width++) {
+        hooks.signal?.throwIfAborted();
+        if (performance.now() - lastYield > 14) {
+          hooks.onProgress?.({ phase: 'Scan', width, from, to });
+          await new Promise(resolve => setTimeout(resolve, 0));
+          hooks.signal?.throwIfAborted();
+          lastYield = performance.now();
+        }
+        const doc = frame.resize(width);
+        try { rows.push(geometry(doc, spec).reading); }
+        catch (e) {
+          if (baseline) throw new Error('Cannot measure at ' + width + 'px. ' + e.message);
+          rows.push(null);
+        }
+      }
+      return rows;
+    } finally { frame.close(); }
+  }
+
+  function spans(rows, from, include) {
+    const intervals = [];
+    let start = null;
+    for (let i = 0; i <= rows.length; i++) {
+      if (i < rows.length && include(rows[i], i)) start ??= from + i;
+      else if (start != null) {
+        intervals.push([start, from + i - 1]);
+        start = null;
+      }
+    }
+    return intervals;
+  }
+
+  async function reduce(input, hooks = {}) {
+    hooks.signal?.throwIfAborted();
+    if (!input.range) return reduceAtPoints(input, hooks, []);
+    const spec = options(input);
+    if (!spec.control) throw new Error('Range mode requires a passing width.');
+    const from = Math.min(spec.width, spec.control);
+    const to = Math.max(spec.width, spec.control);
+    if (to - from > 1500) throw new Error('Choose a range spanning at most 1,500 px.');
+    const initial = analyze(spec);
+    if (initial.problem) throw new Error(initial.problem);
+    const original = await scan(spec, initial.document, hooks, true);
+    const failures = spans(original, from, row => row.amount > 0);
+    const guards = new Set();
+    const budget = hooks.budget ?? 1200;
+    let trials = 0;
+    for (let attempt = 0; attempt < 5 && trials < budget; attempt++) {
+      const result = await reduceAtPoints(spec, {
+        ...hooks, budget: budget - trials,
+        onProgress: event => hooks.onProgress?.({ ...event, checks: trials + event.checks })
+      }, [...guards]);
+      trials += result.checks;
+      const reduced = await scan(spec, result.after.document, hooks);
+      const differences = spans(original, from, (row, i) => !equalMetric(row, reduced[i]));
+      if (!differences.length) {
+        if (result.document !== result.after.document) {
+          const guided = await scan(spec, result.document, hooks);
+          if (!original.every((row, i) => equalMetric(row, guided[i]))) result.document = result.after.document;
+        }
+        return { ...result, checks: trials, range: {
+          from, to, count: original.length, failures, guards: [...guards], original, reduced
+        } };
+      }
+      const previous = guards.size;
+      for (const [start, end] of differences) {
+        for (const width of [Math.floor((start + end) / 2), start, end]) {
+          if (guards.size < 12 && width !== from && width !== to) guards.add(width);
+        }
+      }
+      if (guards.size === previous) break;
+    }
+    throw new Error('Could not preserve the full range. Try a narrower interval.');
   }
 
   window.PeelCSS = Object.freeze({ analyze, reduce });
@@ -1435,6 +1656,61 @@ p { margin: 0; color: #d8e3df; }`
 aside { margin: 26px; background: #ffdfcf; border-radius: 14px; padding: 24px; }
 strong { font-size: 20px; }
 p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
+  },
+  {
+    id: 'breakpoints', name: ['Hidden breakpoint', '隐藏断点'], kind: 'overflow-x',
+    target: '.tray', width: 390, control: 768, range: true,
+    html: `<header>
+  <small>EXPRESS · LINE 2</small>
+  <h1>Airport shuttle</h1>
+</header>
+<section class="tray">
+  <div class="route">
+    <span>Central</span>
+    <span>Harbor</span>
+    <span>Terminal 1</span>
+    <span>Terminal 2</span>
+  </div>
+</section>
+<footer>Boarding opens in 6 minutes</footer>`,
+    css: `body {
+  margin: 0;
+  font: 16px Arial, sans-serif;
+  color: #151d36;
+  background: #f7f6f1;
+}
+header { padding: 34px 24px 24px; }
+small { letter-spacing: 2px; color: #5142cc; }
+h1 { margin: 10px 0; }
+.tray { overflow: hidden; }
+.route {
+  display: flex;
+  align-items: center;
+  width: 450px;
+  height: 100px;
+  background: #22234e;
+  color: #fff;
+}
+.route span {
+  flex: 1;
+  border-top: 4px solid #c4f67e;
+  padding-top: 16px;
+  text-align: center;
+  font-size: 14px;
+}
+.route span::before {
+  content: "";
+  display: block;
+  width: 10px; height: 10px;
+  margin: -26px auto 12px;
+  background: #22234e;
+  border: 3px solid #c4f67e;
+  border-radius: 50%;
+}
+@media (min-width: 501px) and (max-width: 505px) {
+  .route { width: 560px; }
+}
+footer { padding: 24px; font-size: 14px; }`
   }
 ];
 
@@ -1492,7 +1768,7 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
   const number = n => String(Math.round(n * 100) / 100);
   const spec = () => ({
     ...source, kind: $('kind').value, target: $('target').value.trim(), peer: $('peer').value.trim(),
-    width: Number($('width').value), control: Number($('control').value) || ($('control').value ? 0 : null)
+    range: $('range').checked, width: Number($('width').value), control: Number($('control').value) || ($('control').value ? 0 : null)
   });
 
   function notice(message) {
@@ -1520,6 +1796,10 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
       [/Paste HTML.*/, '请先粘贴 HTML。'],
       [/Use a smaller.*/, '请缩小输入片段，最多 30 万字符和 2500 个元素。'],
       [/Target has no measurable.*|Both elements must.*/, '目标尺寸无法测量。请选择可见的块级元素。'],
+      [/Range mode requires.*/, '逐像素检查需要填写正常宽度。'],
+      [/Choose a range.*/, '逐像素检查的两端宽度最多相差 1,500px。'],
+      [/Cannot measure at (\d+)px.*/, '在 $1px 处无法测量目标，请确认它在整个区间内都可见。'],
+      [/Could not preserve.*/, '无法保留整个区间的测量结果。请缩小区间再试。'],
       [/The standalone page.*/, '独立文档的测量值发生了变化，请尝试更小的静态片段。']
     ];
     for (const [pattern, translated] of dictionary) if (pattern.test(message)) return message.replace(pattern, translated);
@@ -1536,6 +1816,7 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
     $('language').lang = t('zh-CN', 'en');
     $('target').placeholder = ['overlap','wrap'].includes($('kind').value) ? '.selector' : t('Whole page', '整页');
     $('control').placeholder = t('Optional', '可选');
+    $('scrub').setAttribute('aria-label', t('Preview width', '预览宽度'));
     $('examples').setAttribute('aria-label', t('Load example', '加载示例'));
     document.body.dataset.drop = t('Drop an HTML or CSS file', '拖入 HTML 或 CSS 文件');
     for (const [id, en, cn] of [
@@ -1615,6 +1896,55 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
     el.append(draw(document.createElement('i'), bad ? 'warning' : 'verified'), description);
   }
 
+  function rangeOption() {
+    const { width, control } = spec();
+    const available = Boolean(control && width);
+    $('range').disabled = !!job || !available;
+    if (!available) $('range').checked = false;
+    text('spanCount', available
+      ? (Math.abs(width - control) + 1).toLocaleString(zh ? 'zh-CN' : 'en-US') + t(' widths', ' 个宽度')
+      : t('Set widths', '需两个宽度'));
+    $('range').parentElement.title = t('Check all integer widths between the two values, inclusive.', '检查两个宽度之间的每个整数宽度，含两端。');
+  }
+
+  const interval = ([a, b]) => (a === b ? a : a + '–' + b) + 'px';
+
+  function goToWidth(width) {
+    if (!result?.range) return;
+    const s = spec();
+    view = width === s.width ? 'fail' : width === s.control ? 'control' : 'scan';
+    $('scrub').value = width;
+    paintPreview();
+  }
+
+  function paintScan() {
+    const range = result?.range;
+    $('scanResult').hidden = !range;
+    $('segments').replaceChildren();
+    $('bands').replaceChildren();
+    if (!range) return;
+    const { from, to, count, failures } = range;
+    const slider = $('scrub');
+    slider.min = from;
+    slider.max = to;
+    text('scanLow', from + 'px');
+    text('scanHigh', to + 'px');
+    text('verifiedWidths', t('Verified at ' + count + ' widths', '已验证 ' + count + ' 个宽度'));
+    for (const pair of failures) {
+      const [start, end] = pair;
+      const band = document.createElement('span');
+      band.style.left = (start - from) * 100 / count + '%';
+      band.style.width = (end - start + 1) * 100 / count + '%';
+      $('bands').append(band);
+      const button = document.createElement('button');
+      const mid = Math.floor((start + end) / 2);
+      button.textContent = interval(pair);
+      button.title = t('Preview at ', '预览 ') + mid + 'px';
+      button.onclick = () => goToWidth(mid);
+      $('segments').append(button);
+    }
+  }
+
   function mark(box, name) {
     const m = document.createElement('div');
     m.className = 'marker ' + name;
@@ -1630,8 +1960,18 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
     const currentState = display();
     if (!currentState) return;
     const s = spec();
-    const width = view === 'fail' ? s.width : s.control;
-    const observation = currentState[view], b = observation.box, p = observation.peerBox;
+    const range = result?.range;
+    const width = view === 'scan' ? Number($('scrub').value) : view === 'fail' ? s.width : s.control;
+    const observation = view === 'scan' ? range?.[version][width - range.from] : currentState[view];
+    if (!observation || !width) return;
+    if (range) {
+      const label = width + 'px · ' + reading(observation);
+      $('scrub').value = width;
+      $('scrub').setAttribute('aria-valuetext', label);
+      text('reading', label);
+      $('reading').classList.toggle('failing', !!observation.amount);
+    }
+    const { box: b, peerBox: p } = observation;
     const stage = $('stage');
     const scale = Math.min(1, (stage.clientWidth - 40) / width);
     if (scale <= 0) return;
@@ -1642,6 +1982,7 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
     Object.assign(board.style, { width: width + 'px', height: '800px', transform: 'scale(' + scale + ')' });
     // The unscaled iframe must not reserve scrollable space at its original size.
     $('frameWrap').style.width = $('ruler').style.width = w + 'px';
+    $('canvas').style.height = (800 * scale) + 'px';
     frame.style.height = h + 'px';
     text('rulerLabel', width + ' px' + (scale < .995 ? ' · ' + Math.round(scale * 100) + '%' : ''));
     $('marks').replaceChildren();
@@ -1693,6 +2034,7 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
   }
 
   function paintResult() {
+    paintScan();
     $('result').hidden = !result;
     $('evidence').hidden = !result?.causes.length;
     $('effects').replaceChildren();
@@ -1700,7 +2042,7 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
     const { before, after, checks, causes, limited } = result;
     const percent = Math.round(100 * (1 - after.bytes / before.bytes));
     const delta = percent > 0 ? percent + t('% smaller', '% 精简') : t('No further reduction', '无法继续精简');
-    text('score', delta + ' · ' + t('Verified ', '已复测 ') + reading(after.fail));
+    text('score', delta + ' · ' + reading(after.fail) + t(' at ', ' · ') + spec().width + 'px');
     text('detail', size(before.bytes) + ' → ' + size(after.bytes) + '  ·  ' +
       before.elements + ' → ' + after.elements + t(' elements', ' 个元素') + '  ·  ' +
       checks + t(' trials', ' 次试验') + (limited ? t(' (limit reached)', '（达到上限）') : ''));
@@ -1713,11 +2055,12 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
         row.append(cell);
       }
       const outcome = document.createElement('span');
-      outcome.className = cause.without ? '' : 'absent';
+      outcome.className = cause.collapsed ? 'collapsed' : cause.without ? '' : 'absent';
       const unit = spec().kind === 'overlap' ? ' px²' : ' px';
-      outcome.textContent = spec().kind === 'wrap'
-        ? before.fail.lines + ' → ' + (cause.without + 1) + t(' lines', ' 行')
-        : number(before.fail.amount) + ' → ' + number(cause.without) + unit;
+      const change = spec().kind === 'wrap'
+        ? (cause.before + 1) + ' → ' + (cause.without + 1) + t(' lines', ' 行')
+        : number(cause.before) + ' → ' + number(cause.without) + unit;
+      outcome.textContent = cause.width + 'px · ' + (cause.collapsed ? t('Box collapsed', '元素尺寸变为 0') : change);
       row.append(outcome);
       $('effects').append(row);
     }
@@ -1725,16 +2068,21 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
 
   function measure() {
     clearTimeout(timer);
+    rangeOption();
     let error;
     try {
       measured = source.html.trim() ? PeelCSS.analyze(spec()) : null;
       error = measured?.problem;
+      const { range, width, control } = spec();
+      if (!error && range && Math.abs(width - control) > 1500)
+        error = 'Choose a range spanning at most 1,500 px.';
     } catch (e) { measured = null; error = e.message; }
     notice(localize(error));
     $('run').disabled = !job && (!measured || !!error);
     paintPreview();
   }
   function change() {
+    rangeOption();
     result = null;
     sample = '';
     $('examples').value = '';
@@ -1755,6 +2103,7 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
     source = { html: data.html || '', css: data.css || '' };
     sample = data.id || '';
     for (const name of fields) $(name).value = data[name] ?? '';
+    $('range').checked = !!data.range;
     $('peerField').hidden = $('kind').value !== 'overlap';
     tab = data.tab || 'html';
     version = 'original';
@@ -1768,6 +2117,7 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
 
   function running(busy) {
     for (const el of [...fields.map($), $('examples'), $('open'), $('clear'), $('restore'), $('language')]) el.disabled = busy;
+    rangeOption();
     $('run').disabled = false;
     editor.readOnly = busy || version === 'reduced';
     draw($('run').querySelector('i'), busy ? 'x' : 'reduce');
@@ -1778,15 +2128,17 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
   async function run() {
     if (job) { job.abort(); return; }
     measure();
-    if (!measured || measured.problem) return;
+    if (!measured || $('run').disabled) return;
     job = new AbortController();
     running(true);
     try {
       result = await PeelCSS.reduce(spec(), {
         signal: job.signal,
-        onProgress({ checks }) {
+        onProgress({ phase, width, from, to, checks }) {
           $('progress').hidden = false;
-          text('progress', t('Testing removals · ', '正在验证删减 · ') + checks);
+          text('progress', phase === 'Scan'
+            ? t('Checking widths · ', '正在检查宽度 · ') + (width - from + 1) + ' / ' + (to - from + 1)
+            : t('Testing removals · ', '正在验证删减 · ') + checks);
         }
       });
       version = 'reduced';
@@ -1837,6 +2189,11 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
     const out = [ '### ' + title, '', t('Target', '选择器') + '  ' + escape(targets).replaceAll(String.fromCharCode(96), '&#96;').replace(/\s+/g, ' '),
       '', '- ' + s.width + ' × 800 px — ' + reading(after.fail) ];
     if (s.control) out.push('- ' + s.control + ' × 800 px — ' + reading(after.control));
+    if (result.range) {
+      const { from, to, count, failures } = result.range;
+      out.push('- ' + t('Verified at ' + count + ' widths', '已验证 ' + count + ' 个宽度') +
+        ' (' + interval([from, to]) + ')', '- ' + t('Fails at ', '出错区间为 ') + failures.map(interval).join(t(', ', '、')));
+    }
     out.push('', t('Open this HTML at the viewport sizes above.', '用上述视口尺寸打开此 HTML。'), '',
       fence + 'html', code, fence, '');
     return out.join('\n');
@@ -1891,12 +2248,13 @@ p { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; }`
   $('language').onclick = () => {
     zh = !zh; labels(); paintEditor(); measure(); paintResult();
   };
+  $('scrub').oninput = e => goToWidth(Number(e.target.value));
   $('fail').onclick = () => { view = 'fail'; paintPreview(); };
   $('pass').onclick = () => { view = 'control'; paintPreview(); };
   $('overlay').onclick = () => { overlay = !overlay; pressed('overlay', overlay); previewLayout(); };
   $('expand').onclick = expand;
   new ResizeObserver(() => previewLayout()).observe($('stage'));
-  for (const name of fields) $(name).addEventListener('input', () => {
+  for (const name of [...fields, 'range']) $(name).addEventListener('input', () => {
     if (version === 'reduced') {
       version = 'original';
       paintEditor(true);

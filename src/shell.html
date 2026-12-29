@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{digest}}'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="Shrink HTML and CSS to a small reproducible example of overflow, overlap or wrapping. Check two viewport widths, inspect individual declarations, and export offline.">
+  <meta name="description" content="Shrink HTML and CSS to a small reproducible example of overflow, overlap or wrapping. Check every width in a range, inspect individual declarations, and export offline.">
   <meta name="theme-color" content="#f7f7fb">
   <meta property="og:title" content="PeelCSS — CSS layout bug reducer">
-  <meta property="og:description" content="Paste a broken layout. Remove the code you don't need. Verify the same symptom at two screen widths.">
+  <meta property="og:description" content="Paste a broken layout. Remove the code you don't need. Keep the same failing widths, even across narrow breakpoints.">
   <meta property="og:image" content="https://anthony-pan.github.io/peelcss/preview.png">
   <meta property="og:url" content="https://anthony-pan.github.io/peelcss/">
   <meta name="twitter:card" content="summary_large_image">
@@ -68,6 +68,12 @@
       <label class="size"><span data-zh="正常宽度（可选）">Passing width</span><span class="units">
         <input id="control" type="number" min="64" max="4096" inputmode="numeric" placeholder="Optional"><span>px</span>
       </span></label>
+      <label class="rangeOption">
+        <span data-zh="逐像素检查">Check every px</span>
+        <span class="rangeChoice">
+          <input id="range" type="checkbox"><span id="spanCount"></span>
+        </span>
+      </label>
       <button id="run" class="primary"><i data-icon="reduce"></i><span data-zh="精简代码">Reduce code</span></button>
     </div>
 
@@ -80,6 +86,23 @@
       <div class="tools">
         <button class="secondary" id="markdown"><i data-icon="copy"></i><span data-zh="复制问题报告">Copy report</span></button>
         <button class="secondary" id="download"><i data-icon="download"></i><span data-zh="下载 HTML">Save HTML</span></button>
+      </div>
+    </section>
+    <section id="scanResult" hidden>
+      <div class="scanInfo">
+        <span id="verifiedWidths"></span>
+        <span class="scanMetric" id="reading"></span>
+      </div>
+      <div class="scanTrack">
+        <span id="scanLow"></span>
+        <div class="rail">
+          <div id="bands" aria-hidden="true"></div>
+          <input id="scrub" type="range" step="1" aria-label="Preview width">
+        </div>
+        <span id="scanHigh"></span>
+      </div>
+      <div class="scanInfo">
+        <span data-zh="出错区间">Fails at</span><span id="segments"></span>
       </div>
     </section>
     <div id="announce" role="status" class="sr"></div>
@@ -130,10 +153,10 @@
         <div id="stage" class="stage">
           <div id="ruler"><span id="rulerLabel"></span></div>
           <div id="frameWrap">
-            <div id="board">
+            <div id="canvas"><div id="board">
               <iframe id="preview" title="Static layout" sandbox="allow-same-origin" tabindex="-1" inert></iframe>
               <div id="marks" aria-hidden="true"></div>
-            </div>
+            </div></div>
           </div>
           <div id="empty" hidden><i data-icon="screen"></i><p></p></div>
         </div>
@@ -163,6 +186,7 @@
       <li data-zh="用示例开始，或清空后粘贴 HTML 片段和 CSS。支持 HTML 内的 style 标签。也可以拖入一个 HTML 或 CSS 文件。">Try an example or clear it and paste an HTML fragment and CSS. Embedded style tags work. You can also drop an HTML or CSS file.</li>
       <li data-zh="选择检查类型，给出能唯一选中元素的 CSS 选择器。检查整页溢出时留空。重叠需要两个选择器，换行适用于单段横排文字。">Pick a check and one unique CSS selector. Leave it blank for page overflow. Overlap needs two selectors. Use wrapping for one block of horizontal text.</li>
       <li data-zh="输入出错时的宽度。可以选择一个正常宽度做对照。视口高 800px，预览按比例缩放。">Set a width that fails. Optionally add a width where the symptom is absent. The viewport is 800 px high. The preview scales to fit.</li>
+      <li data-zh="开启逐像素检查可以保留中间断点。两端相差最多 1,500px。完成后点击出错区间，或拖动滑块查看每个宽度。">Check every px to preserve intermediate breakpoints. The two widths can be up to 1,500 px apart. Click a failure interval or move the slider to preview any tested width.</li>
       <li data-zh="精简后，切换原始代码与结果。下载静态 HTML，或复制含尺寸和代码的 Markdown 报告。快捷键为 Ctrl 或 ⌘ 加 Enter。">Reduce with Ctrl or ⌘ + Enter. Compare the original and reduced versions. Save standalone HTML or copy a Markdown report with measurements and code.</li>
     </ol>
     <h3 data-zh="使用范围">What it can check</h3>

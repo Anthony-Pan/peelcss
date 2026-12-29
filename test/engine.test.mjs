@@ -118,3 +118,75 @@ test('reports stripped input and leaves no active or external content in an inde
     assert.deepEqual(external, []);
   } finally { page.off('request', listen); }
 });
+
+test('range mode keeps a second five-pixel failure that the endpoints alone can miss', async () => {
+  const sample = {
+    html: '<h1>Sale</h1><section class="tray"><div></div></section>',
+    css: 'body{margin:0}.tray>div{width:450px;height:20px;color:red} @media (min-width:501px) and (max-width:505px){.tray>div{width:560px}}',
+    target: '.tray', width: 390, control: 768, range: true
+  };
+  const r = await reduce(sample);
+  assert.equal(r.range.count, 379);
+  assert.ok(r.after.fail.box.height > 0, 'retain measurable cross-axis height');
+  assert.ok(r.range.reduced.every(item => item.box.height > 0), 'no collapsed boxes inside a verified range');
+  assert.deepEqual(r.range.failures, [[390,449],[501,505]]);
+  assert.doesNotMatch(r.html, /Sale/);
+  assert.match(r.css, /501px/);
+  const guarded = r.causes.find(row => row.declaration === 'width: 560px;');
+  assert.equal(guarded?.width, 503);
+  assert.equal(guarded.before, 57);
+  assert.equal(guarded.without, 0);
+  const independent = await browser.newPage();
+  try {
+    await independent.setContent(r.document);
+    for (const [width, expected] of [[390,60],[450,0],[500,0],[501,59],[503,57],[505,55],[506,0],[768,0]]) {
+      await independent.setViewportSize({ width, height: 800 });
+      assert.equal(await independent.locator('.tray').evaluate(el => el.scrollWidth - el.clientWidth), expected, width + 'px');
+    }
+  } finally { await independent.close(); }
+  assert.equal(await page.locator('iframe').count(), 0);
+});
+
+test('range mode accepts a smaller control and never reports a partial scan as verified', async () => {
+  const spec = {
+    html: '<div><p>Test</p></div>', css: 'body{margin:0}p{height:10px}@media(min-width:600px){p{width:810px}}',
+    kind: 'overflow-x', target: 'div', width: 650, control: 550, range: true
+  };
+  const r = await reduce(spec);
+  assert.deepEqual(r.range.failures, [[600, 650]]);
+  assert.equal(r.range.count, 101);
+  await assert.rejects(reduce({ ...spec, control: null }), /requires a passing/);
+  await assert.rejects(reduce({ ...spec, width: 2500 }), /1,500/);
+  await assert.rejects(reduce({ ...spec, css: spec.css + '@media(width:601px){div{display:none}}' }), /601px/);
+  const cancelled = await page.evaluate(async spec => {
+    const token = new AbortController();
+    token.abort();
+    try { await PeelCSS.reduce(spec, { signal: token.signal }); } catch (e) { return e.name; }
+  }, spec);
+  assert.equal(cancelled, 'AbortError');
+  assert.equal(await page.locator('iframe').count(), 0);
+});
+
+test('a one-pixel interval stays visible and an active scan can be cancelled', async () => {
+  const spec = {
+    html: '<aside><div>Tag</div></aside>',
+    css: 'body{margin:0}div{width:310px;} @media (width:481px){div{width:485px;}}',
+    width: 300, control: 700, target: 'aside', range: true
+  };
+  const r = await reduce(spec);
+  assert.deepEqual(r.range.failures, [[300, 309], [481, 481]]);
+  assert.equal(r.range.reduced[181].amount, 4);
+  assert.equal(r.range.reduced[182].amount, 0);
+  const stopped = await page.evaluate(async spec => {
+    const controller = new AbortController();
+    try {
+      await PeelCSS.reduce({ ...spec, control: 1800 }, {
+        signal: controller.signal,
+        onProgress(e) { if (e.phase === 'Scan') controller.abort(); }
+      });
+    } catch (e) { return e.name; }
+    return 'completed';
+  }, spec);
+  assert.equal(stopped, 'AbortError');
+  assert.equal(await page.locator('iframe').count(), 0);
+});

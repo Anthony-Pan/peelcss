@@ -108,3 +108,51 @@ test('Chinese UI and small screens keep controls reachable', async t => {
   await p.keyboard.press('Escape');
   assert.equal(await p.locator('.expanded').count(), 0);
 });
+
+test('the width scan exposes separate breakpoints and previews the same width on either version', async t => {
+  const p = await workspace(t, base + '?lang=en&example=breakpoints');
+  assert.equal(await p.isChecked('#range'), true);
+  assert.match(await p.innerText('#spanCount'), /379/);
+  await p.click('#run');
+  await p.waitForSelector('#scanResult', { timeout: 15000 });
+  assert.deepEqual(await p.locator('#segments button').allTextContents(), ['390–449px', '501–505px']);
+  await p.locator('#segments button').last().click();
+  assert.equal(await p.inputValue('#scrub'), '503');
+  assert.match(await p.innerText('#effects'), /503px.*57 → 0/);
+  await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { async writeText(value) { window.reportText = value; } }
+  }));
+  await p.click('#markdown');
+  assert.match(await p.evaluate(() => window.reportText), /379 widths.*\n- Fails at 390–449px, 501–505px/);
+  assert.match(await p.innerText('#reading'), /57 px overflow/);
+  async function excess() {
+    return p.frameLocator('#preview').locator('.tray').evaluate(el => el.scrollWidth - el.clientWidth);
+  }
+  assert.equal(await excess(), 57);
+  await p.click('#original');
+  assert.equal(await excess(), 57);
+  assert.equal(await p.inputValue('#scrub'), '503');
+  await p.press('#scrub', 'ArrowRight');
+  assert.equal(await excess(), 56);
+  await p.click('#pass');
+  assert.equal(await p.inputValue('#scrub'), '768');
+  assert.match(await p.innerText('#reading'), /Fits/);
+  await p.click('#language');
+  assert.match(await p.innerText('#scanResult'), /正常/);
+  for (const width of [320, 390, 640, 860, 1024, 1161, 1390]) {
+    await p.setViewportSize({ width, height: 760 });
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'layout at ' + width);
+  }
+  await p.fill('#control', '');
+  assert.equal(await p.isVisible('#scanResult'), false);
+  assert.equal(await p.isChecked('#range'), false);
+  assert.equal(await p.isDisabled('#range'), true);
+  await p.fill('#control', '768');
+  assert.equal(await p.isDisabled('#range'), false);
+  await p.check('#range');
+  await p.fill('#control', '2200');
+  await p.locator('#notice').waitFor();
+  assert.match(await p.innerText('#notice'), /1,500/);
+  await p.uncheck('#range');
+  await p.waitForSelector('#notice', { state: 'hidden' });
+});

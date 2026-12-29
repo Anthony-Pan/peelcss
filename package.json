@@ -1,6 +1,6 @@
 {
   "name": "peelcss",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Reduce HTML and CSS while a real browser checks that the layout bug still happens.",
   "license": "MIT",
   "type": "module",
