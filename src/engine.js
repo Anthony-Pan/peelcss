@@ -43,13 +43,20 @@
     return parts;
   }
 
-  function readRules(list) {
+  function readRules(list, owner = '') {
     const entries = [];
     for (const rule of list) {
       if (rule.selectorText !== undefined && rule.style) {
-        entries.push({ label: rule.selectorText, props: declarations(rule.style), children: readRules(rule.cssRules || []) });
+        entries.push({ label: rule.selectorText, props: declarations(rule.style),
+          children: readRules(rule.cssRules || [], rule.selectorText) });
+      } else if (typeof CSSNestedDeclarations !== 'undefined' && rule instanceof CSSNestedDeclarations) {
+        // Bare declarations after a nested rule or inside a nested @media
+        // must stay in source order. The parent selector is for evidence only.
+        entries.push({ label: owner, bare: true, props: declarations(rule.style), children: [] });
+      } else if (typeof CSSLayerStatementRule !== 'undefined' && rule instanceof CSSLayerStatementRule) {
+        entries.push({ label: rule.cssText, statement: true, props: [], children: [] });
       } else if (rule.cssRules && /^@(media|supports|layer|container|scope)\b/i.test(rule.cssText)) {
-        entries.push({ label: rule.cssText.slice(0, rule.cssText.indexOf('{')).trim(), props: [], children: readRules(rule.cssRules) });
+        entries.push({ label: rule.cssText.slice(0, rule.cssText.indexOf('{')).trim(), props: [], children: readRules(rule.cssRules, owner) });
       }
     }
     return entries;
@@ -58,8 +65,17 @@
   function formatRules(rules, indent = '') {
     const lines = [];
     for (const rule of rules) {
+      if (rule.statement) {
+        lines.push(indent + rule.label);
+        continue;
+      }
+      if (rule.bare) {
+        for (const line of rule.props) lines.push(indent + line);
+        continue;
+      }
       const nested = formatRules(rule.children, indent + '  ');
-      if (!rule.props.length && !nested) continue;
+      // Even an empty layer can establish the cascade order of later rules.
+      if (!rule.props.length && !nested && !/^@layer\b/i.test(rule.label)) continue;
       lines.push(indent + rule.label + ' {');
       for (const line of rule.props) lines.push(indent + '  ' + line);
       if (nested) lines.push(nested);

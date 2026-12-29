@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nested media query with layer ordering</title>
+<style>
+  body { margin: 0; }
+  @layer defaults, tickets;
+  @layer tickets {
+    .route div {
+      width: 410px;
+      @media (width: 505px) { width: 560px; }
+    }
+  }
+  @layer defaults {
+    .route div { width: 200px; }
+  }
+</style>
+<header>Departures</header>
+<main class="route"><div>Boarding now</div></main>

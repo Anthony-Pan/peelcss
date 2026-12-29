@@ -48,7 +48,7 @@ With **Check every px**, the browser measures every integer width between the tw
 
 The evidence table probes up to 60 remaining stylesheet declarations per attempt, one at a time, within the same budget. Each row shows a change at a sampled width. This table considers the endpoints and any extra samples used during reduction. Removing a height can make a box disappear. Always inspect the result before treating a change as a fix.
 
-To check exported cases independently, [run the optional layout suite](CONTRIBUTING.md#check-every-width-independently). It opens the original and the export in separate browser pages and compares them at every width from 320px to 640px. [Fixtures](test/fixtures/layouts.mjs) include Flexbox, Grid, container queries, Chinese text wrapping and a one-pixel media query.
+To check exported cases independently, [run the optional layout suite](CONTRIBUTING.md#check-every-width-independently). It opens the original and the export in separate browser pages and compares them at every width from 320px to 640px. [Fixtures](test/fixtures/layouts.mjs) include Flexbox, Grid, layer ordering, nested declarations, container queries, Chinese text wrapping and a one-pixel media query.
 
 ### Limitations and privacy
 
@@ -79,6 +79,8 @@ node bin/peelcss.mjs examples/breakpoints.html --target .tray --width 390 --cont
 ```
 
 Read `range.count` for the number of widths and `range.failures` for the inclusive intervals. This example yields `379` and `[[390,449],[501,505]]`.
+
+The [nested query example](examples/nested.html) uses `@layer` to set the cascade order. To check its one-pixel failure, use `examples/nested.html` and `--target .route` in the same command. You should get `[[390,409],[505,505]]`.
 
 - Use `--css styles.css` for a separate stylesheet, `--raw` to omit outlines or `--height 900` for a different viewport height.
 - Use `--kind overflow-y`, `--kind overlap --target .one --peer .two` or `--kind wrap --target h1` to change the test.

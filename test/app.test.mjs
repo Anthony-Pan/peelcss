@@ -156,3 +156,22 @@ test('the width scan exposes separate breakpoints and previews the same width on
   await p.uncheck('#range');
   await p.waitForSelector('#notice', { state: 'hidden' });
 });
+
+test('a pasted layered stylesheet preserves a one-pixel nested query in the exported HTML', async t => {
+  const p = await workspace(t, base + '?lang=en');
+  await p.click('#clear');
+  await p.fill('#editor', await readFile('examples/nested.html', 'utf8'));
+  await p.fill('#target', '.route');
+  await p.fill('#control', '768');
+  await p.check('#range');
+  await p.click('#run');
+  await p.waitForSelector('#scanResult', { timeout: 15000 });
+  assert.deepEqual(await p.locator('#segments button').allTextContents(), ['390–409px', '505px']);
+  const saved = await download(p, '#download');
+  const clean = await browser.newPage({ viewport: { width: 505, height: 800 } });
+  try {
+    await clean.context().setOffline(true);
+    await clean.goto(pathToFileURL(saved).href);
+    assert.equal(await clean.locator('.route').evaluate(el => el.scrollWidth - el.clientWidth), 55);
+  } finally { await clean.close(); }
+});

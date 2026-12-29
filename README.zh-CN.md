@@ -44,7 +44,7 @@
 
 逐像素模式会测量两端之间的全部整数宽度，含两端。两端可按任意顺序设置，最多相差 1,500px。若中间某段的测量值变了，就从这段中选取额外宽度，带着这些约束重新精简。最多尝试五次，额外选取十二个宽度，最终代码和导出文档都要通过全区间复测。遇到无法测量的宽度或仍保留不了原结果时，会提示失败。
 
-可运行[独立对照测试](CONTRIBUTING.md#check-every-width-independently)。它用两个单独的页面打开原始输入和导出文件，在 320–640px 的每个整数宽度下比较测量值。[15 个合成样例](test/fixtures/layouts.mjs)涵盖 Flex、Grid、容器查询、中文换行和只在 1px 范围内生效的媒体查询等场景。
+可运行[独立对照测试](CONTRIBUTING.md#check-every-width-independently)。它用两个单独的页面打开原始输入和导出文件，在 320–640px 的每个整数宽度下比较测量值。[19 个合成样例](test/fixtures/layouts.mjs)涵盖 Flex、Grid、层叠层顺序、嵌套样式、容器查询、中文换行和只在 1px 范围内生效的媒体查询等场景。
 
 - 仅适用可信静态片段。脚本、外部资源、SVG、自定义标签及部分属性或规则会被省略。请先核对预览。
 - 网页版为单个 HTML 文件，无需账号和服务器。可点「下载离线工具」断网使用，工具下载文件不会含有你的编辑内容。
@@ -73,5 +73,7 @@ node bin/peelcss.mjs examples/breakpoints.html --target .tray --width 390 --cont
 ```
 
 输出里的 `range.count` 为 379，`range.failures` 为 `[[390,449],[501,505]]`。每个区间都含两端。
+
+[嵌套查询示例](examples/nested.html)用 `@layer` 指定样式优先级，并在 505px 触发一次额外的裁切。将上述命令里的文件和选择器换成 `examples/nested.html` 和 `.route`，应得到 `[[390,409],[505,505]]`。
 
 项目使用 OpenAI Codex 开发和测试。源码采用 [MIT 许可](LICENSE)。HTML 内嵌的两款字体采用 SIL Open Font License，许可文本随文件提供。

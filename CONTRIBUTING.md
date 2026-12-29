@@ -19,7 +19,7 @@ To check other browser engines, install them with `npx playwright install firefo
 
 ## Check every width independently
 
-The optional [layout suite](test/layouts.mjs) uses fifteen [synthetic fixtures](test/fixtures/layouts.mjs). It renders each original snippet and its exported HTML in separate, offline, top-level pages. It then resizes both pages through all 321 integer widths from 320px through 640px and compares measurements directly. This check takes longer than `npm test`.
+The optional [layout suite](test/layouts.mjs) uses nineteen [synthetic fixtures](test/fixtures/layouts.mjs). It renders each original snippet and its exported HTML in separate, offline, top-level pages. It then resizes both pages through all 321 integer widths from 320px through 640px and compares measurements directly. This check takes longer than `npm test`.
 
 ```sh
 node --test test/layouts.mjs

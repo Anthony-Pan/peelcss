@@ -190,3 +190,27 @@ test('a one-pixel interval stays visible and an active scan can be cancelled', a
   assert.equal(stopped, 'AbortError');
   assert.equal(await page.locator('iframe').count(), 0);
 });
+
+test('preserves layer ordering statements and early empty layers during parsing', async () => {
+  for (const order of ['@layer defaults, tickets;', '@layer defaults {}']) {
+    const r = await reduce({
+      html: '<main><div>Ticket</div></main>', target: 'main', width: 320, control: 640,
+      css: 'body{margin:0}' + order + '@layer tickets{main div{width:410px}} @layer defaults{main div{width:195px}}'
+    });
+    assert.equal(r.before.fail.amount, 90);
+    assert.equal(r.after.fail.amount, 90);
+    assert.equal(r.after.control.amount, 0);
+  }
+});
+
+test('keeps declarations inside a nested media query and after a nested rule in cascade order', async () => {
+  const r = await reduce({
+    html: '<main><div>Gate</div></main>', target: 'main', width: 320, control: 530, range: true,
+    css: 'body{margin:0} main div{width:200px; & span{color:red} width:410px; @media(width:505px){width:550px} padding:0 5px}'
+  });
+  assert.equal(r.before.fail.amount, 100);
+  assert.equal(r.after.fail.amount, 100);
+  assert.deepEqual(r.range.failures, [[320,419],[505,505]]);
+  assert.equal(r.range.reduced[505-320].amount, 55);
+  assert.ok(r.causes.some(c => c.width === 505 && c.selector === 'main div' && /550px/.test(c.declaration)));
+});
