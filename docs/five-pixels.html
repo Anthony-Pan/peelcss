@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>The five-pixel bug · An interactive CSS experiment from PeelCSS</title>
+<meta name="description" content="Compare a CSS bug with two reductions. Watch a five-pixel failure vanish, then restore the missing container query.">
+<style>
+  /* A tiny test rig. Each tray is a real, resizable CSS container. */
+  .tray { container-type:inline-size; overflow:hidden; margin:auto; }
+  .route { width:450px; }
+  @container (min-width:501px) and (max-width:505px) {
+    #original .route, #reduced.keep .route { width:560px; }
+  }
+
+  /* The rest is presentation. */
+  :root { color-scheme:light; font:16px/1.5 system-ui,sans-serif; color:#201f32; background:#f9f8f5; --violet:#5636cc; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body, h1, p, figure, pre { margin:0; }
+  main { max-width:840px; margin:auto; padding:clamp(15px,4vw,32px); }
+  header, .control, figcaption, footer, nav, .band { display:flex; align-items:center; justify-content:space-between; gap:9px; flex-wrap:wrap; }
+  header { margin-bottom:21px; font-size:.9rem; }
+  .brand { display:flex; gap:8px; align-items:center; font-weight:800; }
+  .brand::before { content:""; width:21px; height:21px; border-radius:6px; background:linear-gradient(135deg,var(--violet) 58%,#ffc549 58%); }
+  h1 { font-size:clamp(1.95rem,6vw,3rem); line-height:1.16; letter-spacing:-.048em; }
+  html:lang(zh) h1 { letter-spacing:-.02em; }
+  p { max-width:69ch; margin-top:10px; color:#55546b; }
+  button, a, input { touch-action:manipulation; }
+  button { background:white; border:1px solid #d3d1df; border-radius:7px; color:#414056; min-height:33px; padding:4px 10px; font:600 .86rem system-ui,sans-serif; cursor:pointer; }
+  button:hover, button[aria-pressed=true] { color:var(--violet); border-color:var(--violet); background:#f1efff; }
+  :focus-visible { outline:3px solid #866df1; outline-offset:3px; }
+  .controls { margin-top:23px; padding:17px 0 0; border-top:1px solid #dbd9e3; }
+  .control label { font-size:.89rem; font-weight:700; }
+  #size { color:var(--violet); font:700 1.3rem ui-monospace,monospace; }
+  #viewport { width:100%; display:block; height:26px; accent-color:var(--violet); margin:5px 0 9px; cursor:ew-resize; }
+  nav { gap:6px; justify-content:flex-start; }
+  nav button { flex:auto; font-variant-numeric:tabular-nums; }
+  .compare { margin:22px 0; }
+  figure+figure { margin-top:12px; }
+  figcaption { font-size:.94rem; margin-bottom:5px; font-weight:700; }
+  figcaption output { color:#11614d; font-variant-numeric:tabular-nums; }
+  figcaption output.bad { color:#ae321d; }
+  .fit { background:repeating-linear-gradient(125deg,#e9e7f0 0 2px,transparent 2px 6px); overflow:hidden; position:relative; border-radius:6px; }
+  .frame { transform-origin:top left; position:absolute; top:0; left:0; }
+  .tray { background:#e3e3ee; height:78px; box-shadow:inset -2px 0 var(--violet); }
+  .route { height:78px; display:flex; align-items:center; background:#252644; color:white; }
+  .stop { flex:1; text-align:center; font:600 14px system-ui,sans-serif; }
+  .stop::before { content:""; display:block; margin:0 0 9px; height:18px; background:radial-gradient(circle at center,#252644 4px,#ccf586 4.5px 7px,transparent 7.5px),linear-gradient(#ccf586,#ccf586) left center/100% 3px no-repeat; }
+  .stop:first-child::before { background-size:100% 100%,50% 3px; background-position:center,right center; }
+  .stop:last-child::before { background-size:100% 100%,50% 3px; }
+  .tray.over::after { content:""; position:absolute; inset:0 0 0 auto; width:5px; background:#ff754d; }
+  .band { padding:11px 14px; font-weight:650; font-size:.94rem; border-radius:8px; background:#dff3ea; color:#175744; }
+  .band.warn { color:#8e3019; background:#ffe6d9; }
+  #keep { color:white; background:var(--violet); border:0; min-height:37px; }
+  #keep:hover { background:#4223ab; }
+  pre { background:#23233d; color:#dfd8ff; border-radius:10px; white-space:pre-wrap; overflow-wrap:anywhere; padding:15px 18px; font: .89rem/1.65 ui-monospace,monospace; margin-top:17px; }
+  pre b { color:#d5f394; }
+  footer { margin-top:24px; border-top:1px solid #dad8e5; padding-top:14px; font-size:.88rem; }
+  footer span { font-size:.8rem; color:#61617b; }
+  a { color:var(--violet); font-weight:650; text-underline-offset:3px; }
+  @media (max-width:520px) {
+    nav { display:grid; grid-template-columns:repeat(4,1fr); }
+    nav button { padding:4px 7px; }
+    .band { align-items:stretch; flex-direction:column; }
+    .band, figcaption { font-size:.86rem; }
+    pre { font-size:.8rem; }
+    header { margin-bottom:14px; }
+  }
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">PeelCSS</div><button id="language" lang="zh">中文</button></header>
+<h1 data-zh="五像素里的布局问题">The five-pixel bug</h1>
+<p data-zh="下面两条线路在 390px 下都被截断，在 768px 下都能放下。把容器宽度从 500px 调到 506px，看看哪一条会再次出错。">Both routes get cut off at 390px. Both fit at 768px. Move from 500px to 506px and watch just one of them break again.</p>
+<div class="controls">
+  <div class="control"><label for="viewport" data-zh="容器宽度">Container width</label><output id="size" for="viewport">503px</output></div>
+  <input id="viewport" type="range" min="390" max="768" step="1" value="503">
+  <nav aria-label="Test widths" id="widths"></nav>
+</div>
+<div class="compare">
+  <figure id="original">
+    <figcaption><span data-zh="原始规则">Original CSS</span><output></output></figcaption>
+    <div class="fit"><div class="frame"><div class="tray"><div class="route">
+      <span class="stop">Central</span><span class="stop">Harbor</span><span class="stop">Terminal 1</span><span class="stop">Terminal 2</span>
+    </div></div></div></div>
+  </figure>
+  <figure id="reduced">
+    <figcaption><span id="caseName">Reduced CSS</span><output></output></figcaption>
+  </figure>
+</div>
+<div class="band" id="band">
+  <div role="status">
+    <span id="difference" data-zh="精简版没有复现这次裁切。">Mismatch. The reduction lost the bug.</span>
+    <span id="same" hidden data-zh="两次测量在这个宽度下一致。">Measurements match at this width.</span>
+  </div>
+  <button id="keep" aria-pressed="false">Restore the rule</button>
+</div>
+<pre><code>.route { width: 450px; }
+<b>@container (501px &lt;= width &lt;= 505px) {
+  .route { width: 560px; }
+}</b></code></pre>
+<p data-zh="只测两端，删掉高亮规则也能通过。503px 时原始线路宽 560px，比容器多 57px。恢复这条规则，精简版就能复现同样的裁切。">A test at the two endpoints lets you delete the highlighted rule. At 503px the original route is 560px wide, leaving 57px outside its container. Restore the rule to reproduce that clipping.</p>
+<footer>
+  <a id="tool" data-zh="用 PeelCSS 复测 379 个宽度 ↗" target="_blank" rel="noopener noreferrer" href="https://anthony-pan.github.io/peelcss/?lang=en&amp;example=breakpoints">Test all 379 widths in PeelCSS ↗</a>
+  <a href="https://github.com/Anthony-Pan/peelcss" target="_blank" rel="noopener noreferrer" data-zh="开源代码 ↗">Source on GitHub ↗</a>
+  <span data-zh="用 Codex 制作 · MIT">Built with Codex · MIT</span>
+</footer>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const slider = $('viewport');
+  const original = $('original'), reduced = $('reduced');
+  reduced.append(original.querySelector('.fit').cloneNode(true));
+  const lang = new URLSearchParams(location.search).get('lang');
+  let zh = lang === 'zh' || (lang !== 'en' && navigator.language.startsWith('zh'));
+  const t = (en, cn) => zh ? cn : en;
+  function render() {
+    const width = Number(slider.value);
+    const keep = reduced.classList.contains('keep');
+    $('size').textContent = width + 'px';
+    $('caseName').textContent = keep ? t('Reduced CSS + rule','已恢复规则') : t('Reduced CSS','精简后');
+    $('keep').textContent = keep ? t('Remove the rule','移除这条规则') : t('Restore the rule','恢复这条规则');
+    $('keep').setAttribute('aria-pressed', keep);
+    for (const button of $('widths').children) button.setAttribute('aria-pressed', Number(button.value) === width);
+    const scores = [original, reduced].map(figure => {
+      const fit = figure.querySelector('.fit'), frame = figure.querySelector('.frame');
+      const tray = figure.querySelector('.tray'), output = figure.querySelector('output');
+      const scale = Math.min(1, fit.clientWidth / width);
+      tray.style.width = frame.style.width = width + 'px';
+      frame.style.transform = 'scale(' + scale + ')';
+      frame.style.left = (fit.clientWidth - width * scale) / 2 + 'px';
+      fit.style.height = Math.ceil(tray.offsetHeight * scale) + 'px';
+      const excess = tray.scrollWidth - tray.clientWidth;
+      output.textContent = excess ? excess + t('px overflow', 'px 溢出') : t('Fits', '正常');
+      tray.classList.toggle('over', excess > 0);
+      output.classList.toggle('bad', excess > 0);
+      return excess;
+    });
+    const match = scores[0] === scores[1];
+    $('difference').hidden = match;
+    $('same').hidden = !match;
+    $('band').classList.toggle('warn', !match);
+  }
+  function translate() {
+    document.documentElement.lang = zh ? 'zh' : 'en';
+    document.title = t('The five-pixel bug · An interactive CSS experiment from PeelCSS', '五像素里的布局问题 · PeelCSS 交互实验');
+    $('widths').setAttribute('aria-label', t('Test widths', '选择测试宽度'));
+    for (const el of document.querySelectorAll('[data-zh]')) {
+      el.dataset.en ??= el.textContent;
+      el.textContent = t(el.dataset.en, el.dataset.zh);
+    }
+    $('language').textContent = t('中文', 'EN');
+    $('language').lang = t('zh', 'en');
+    $('tool').href = 'https://anthony-pan.github.io/peelcss/?lang=' + t('en','zh') + '&example=breakpoints';
+    render();
+  }
+  for (const width of [390, 450, 500, 501, 503, 505, 506, 768]) {
+    const button = document.createElement('button');
+    button.value = width;
+    button.textContent = width;
+    button.onclick = () => { slider.value = width; render(); };
+    $('widths').append(button);
+  }
+  $('keep').onclick = () => { reduced.classList.toggle('keep'); render(); };
+  $('language').onclick = () => { zh = !zh; translate(); };
+  slider.oninput = render;
+  window.addEventListener('resize', render);
+  translate();
+})();
+</script>
+</body>
+</html>

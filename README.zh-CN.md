@@ -17,6 +17,8 @@
 
 ## 只出现 5px 的问题也能保留下来
 
+先试一下[五像素实验](https://anthony-pan.github.io/peelcss/five-pixels.html?lang=zh)。拖动滑块，再恢复一条容器查询，看看只测两端会漏掉什么。[查看独立 HTML 源码](docs/five-pixels.html)。
+
 打开[机场接驳车示例](https://anthony-pan.github.io/peelcss/?lang=zh&example=breakpoints)。线路图在 **390–449px** 下溢出，到 450px 恢复正常，又在 **501–505px** 下溢出。只检查 390px 和 768px 的话，即使删掉中间那条媒体查询也能通过。
 
 保持「逐像素检查」勾选，点「精简代码」。点 **501–505px** 会跳到 503px，此时原始代码和精简结果都溢出 **57px**。拖动滑块或按左右方向键可以检查相邻的宽度。

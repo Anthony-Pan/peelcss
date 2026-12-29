@@ -17,6 +17,8 @@ The example uses synthetic data. Measurements and normalized code size can vary 
 
 ## Catch a bug that lasts just five pixels
 
+[Try the five-pixel experiment](https://anthony-pan.github.io/peelcss/five-pixels.html?lang=en). Drag a slider and restore one container query to see what endpoint tests miss. [View the standalone HTML](docs/five-pixels.html).
+
 The [airport shuttle example](https://anthony-pan.github.io/peelcss/?example=breakpoints) overflows at **390–449px**, fits at 450px, then breaks again at **501–505px**. A reducer that only checks 390px and 768px can delete the entire media query and still pass both checks.
 
 Open the example and click **Reduce code** with **Check every px** selected. Click **501–505px** to jump to 503px. The original and reduced cases both overflow by **57px** there. Drag the slider or press the arrow keys to check nearby widths.
