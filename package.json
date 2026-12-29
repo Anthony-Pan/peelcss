@@ -15,7 +15,28 @@
   },
   "devDependencies": {
     "@fontsource-variable/hanken-grotesk": "6.0.1",
-    "@fontsource/ibm-plex-mono": "6.0.1",
+    "@fontsource/ibm-plex-mono": "6.0.1"
+  },
+  "dependencies": {
     "playwright": "1.66.1"
-  }
+  },
+  "bin": {
+    "peelcss": "bin/peelcss.mjs"
+  },
+  "files": [
+    "bin",
+    "src/engine.js",
+    "examples",
+    "docs/index.html"
+  ],
+  "keywords": [
+    "css",
+    "html",
+    "layout",
+    "debugging",
+    "testcase",
+    "playwright",
+    "reproduction",
+    "delta-debugging"
+  ]
 }
